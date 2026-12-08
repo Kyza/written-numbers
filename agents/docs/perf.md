@@ -72,3 +72,64 @@ The example is the only measurement path: each case warms up once, loops the
 public entry point, and lets `hotpath` report the percentiles. Do
 not add `Instant` timing to the library. Absolute numbers depend on the
 machine, so compare runs from the same checkout and hardware.
+
+# SIMD and parallelization evaluation
+
+- Date: 2026-12-08
+- Command: `cargo run --release -p written-numbers --example bench_phases`
+  (a temporary example, removed after measuring)
+- CPU: Intel Core i7-8086K
+- Inputs: the same release profile as the baseline, 3000-digit values
+  (`"123"` repeated 1000 times) unless noted.
+
+`hotpath` measured each phase separately, then the per-call cost was the
+reported total divided by the fixed iteration count.
+
+| Phase                                  | Iterations | Per call |
+| -------------------------------------- | ---------: | -------: |
+| `write_words`, 3000 digits             |        100 |  120.8 µs |
+| `write_words`, invalid 3000 digits     |        100 |   1.16 µs |
+| `Chunks` count + iterate, 3000 digits   |        100 |   16.7 µs |
+| `write_words` into a discarding sink    |        100 |   46.1 µs |
+| `write_words`, `1` + 3000 zero digits   |        100 |   19.4 µs |
+| `write_illion_name(999)`               |    100 000 |   55.3 ns |
+| `write_words`, 300 digits              |      1 000 |  10.65 µs |
+
+The `Chunks` row does two passes, `count()` and then the loop, because
+`write_groups` does exactly that. The discarding sink accepts the same writes
+as `String` but copies nothing, so it separates word generation from output
+copying. The zero-group input keeps the same chunking and validation work while
+skipping nearly all of the words; its 19.4 µs matches the 1.16 µs validation
+plus 16.7 µs chunking plus one illion name (55 ns).
+
+Against the 120.8 µs long-input call:
+
+- Validation and normalization are about 1%. The byte loop is already a
+  simple linear scan.
+- Chunk splitting and copying are about 14%. Each group is a three-byte
+  `copy_from_slice` from a strided position, not a contiguous block.
+- Output writing is about 62% (120.8 − 46.1 µs). That copy already goes
+  through `memcpy` in `String` and `SliceWriter`, which the platform's libc or
+  wasm runtime vectorizes where it can.
+- Illion naming is negligible even at the largest index measured.
+
+## SIMD
+
+No case gives SIMD a measured win worth the cost. Validation is ~1%. Chunking
+is ~14%, but three-byte groups do not map to a vector operation without a
+shuffle-heavy rewrite, and the core must stay portable with no target
+features. The largest share, output copying, is already a `memcpy` that the
+toolchain can vectorize. On wasm, SIMD also requires `simd128`, and typical
+inputs are short: the 3-digit case is dominated by fixed per-call overhead, not
+scanning. Speculative SIMD code was not added.
+
+## Parallelism
+
+Chunks are independent, but the writer is sequential and the core is `no_std`.
+Naming chunks in parallel would mean buffering each chunk's words (an
+allocation the core path forbids) and then writing them in order. With output
+copying already the largest share and chunking only ~14%, the realistic upside
+is small. Wasm threads additionally need shared memory, and the binding is a
+single call. A native batch API over many numbers would be the only realistic
+host, and that is outside the single-number contract of the core. No parallel
+code was added.
