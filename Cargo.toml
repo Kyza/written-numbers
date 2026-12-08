@@ -1,3 +1,8 @@
 [workspace]
 members = ["./written-numbers-lib", "./written-numbers-wasm"]
 resolver = "2"
+
+[profile.release]
+lto = "fat"
+opt-level = 3
+panic = "abort"

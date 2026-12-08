@@ -31,12 +31,6 @@ phf = { version = "0.11.1", features = ["macros"] }
 wasm-bindgen = "0.2"
 serde = { version = "1.0", features = ["derive"] }
 serde-wasm-bindgen = "0.4"
-getrandom = { features = ["js"] }
 
-written-numbers = "0.1.3"
+written-numbers = { path = "../written-numbers-lib" }
 js-sys = "0.3.61"
-
-[profile.release]
-lto = "fat"
-opt-level = 3
-panic = "abort"
