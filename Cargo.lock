@@ -798,7 +798,7 @@ checksum = "447660ad36a13288b1db4d4248e857b510e8c3a225c822ba4fb748c0aafecffd"
 
 [[package]]
 name = "written-numbers"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "clap",
  "hotpath",
@@ -808,7 +808,7 @@ dependencies = [
 
 [[package]]
 name = "written-numbers-wasm"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde-wasm-bindgen",
