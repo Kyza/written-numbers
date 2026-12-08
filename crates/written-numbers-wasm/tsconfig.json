@@ -3,7 +3,7 @@
 		"outDir": "./dist",
 		"target": "ESNext",
 		"module": "ESNext",
-		"lib": ["ESNext"],
+		"lib": ["ESNext", "DOM"],
 		"declaration": true,
 		"paths": {
 			"./wasm": ["./dist/wasm/written_numbers_wasm.js"]

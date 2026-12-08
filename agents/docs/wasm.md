@@ -98,10 +98,40 @@ Notes:
   valid language code in the published package but returns
   `"UnimplementedLanguage"` here.
 
-## Planned zero-copy entry point
+## Zero-copy entry point
 
-The rewrite adds a binding that reads the number from a caller-provided
-buffer and writes the words into another caller-provided buffer in wasm
-linear memory, so no intermediate JS string is created for either side. The
-TypeScript wrapper keeps `toWords` as the ergonomic API and uses the buffer
-entry point where it helps. The exact signature is settled with the rewrite.
+The raw binding writes the words into a caller-provided buffer instead of
+building a `String`:
+
+```ts
+to_words_into(number: string, options: Uint8Array, out: Uint8Array): number
+```
+
+`options` is exactly a four-byte header: `hundred_and`, `commas`, `ordinal`,
+`language`. A flag is on when its byte is non-zero. Language `0` is English;
+any other value is an unimplemented language.
+
+The return value is the number of bytes written, or a negative error code:
+
+| Code | Meaning |
+| --- | --- |
+| `-1` | the output buffer is too small |
+| `-2` | the number is invalid |
+| `-3` | the language is unimplemented |
+| `-4` | `options` is not exactly a header |
+
+The TypeScript wrapper adds `toWordsInto({ number, options, languageOptions,
+buffer })`. It encodes the header from the same processed language options as
+`toWords`, doubles the buffer and retries on `-1`, and decodes the result with
+`TextDecoder`. It returns `"NotANumber"` or `"UnimplementedLanguage"` for
+`-2` and `-3`, and throws for `-4`, which the wrapper cannot produce.
+
+Unlike `toWords`, the binding checks the language before it parses the number,
+so an unknown language with an invalid number returns
+`"UnimplementedLanguage"` rather than `"NotANumber"`.
+
+The parity script compares both wrappers over a sample of the legacy fixture:
+
+```sh
+node crates/written-numbers-wasm/test/parity.mjs
+```
