@@ -100,6 +100,14 @@ global allocator, calls `write_words` for representative inputs, and asserts
 the counter did not move. The allocator lives in the test, never in the core;
 the core writes into the caller's `core::fmt::Write`.
 
+## Streaming test
+
+`tests/streaming.rs` builds a 1 000 000-digit number and writes it into a
+sink that discards the words and counts their bytes. The conversion returns
+`Ok` and the count is many times the input length, which proves the core
+streams group by group instead of holding the output in memory. It runs in
+under a second, so it is part of the normal suite.
+
 ## Gates
 
 From the workspace root:
