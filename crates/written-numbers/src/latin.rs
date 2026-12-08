@@ -1,3 +1,8 @@
+use std::{
+	string::{String, ToString},
+	vec::Vec,
+};
+
 use lazy_static::lazy_static;
 use phf::phf_map;
 use pomsky_macro::pomsky;

@@ -1,3 +1,11 @@
+use std::{
+	borrow::ToOwned,
+	format,
+	string::{String, ToString},
+	vec,
+	vec::Vec,
+};
+
 use lazy_static::lazy_static;
 use phf::phf_map;
 use pomsky_macro::pomsky;

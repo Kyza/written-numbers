@@ -1,20 +1,71 @@
+//! Converts numbers to words without allocating.
+//!
+//! The English path streams into a [`core::fmt::Write`] sink. The `legacy`
+//! feature enables the std-backed implementation used by the wasm bridge.
+
+#![no_std]
+
+// The legacy English and Latin modules still use std collections and regex.
+// They are gated behind `legacy` until the no_std rewrite replaces them.
+#[cfg(any(test, feature = "legacy"))]
+extern crate std;
+
+#[cfg(feature = "legacy")]
 use pomsky_macro::pomsky;
+#[cfg(feature = "legacy")]
 use serde::{Deserialize, Serialize};
 
-use std::collections::HashMap;
+#[cfg(feature = "legacy")]
+use std::{
+	collections::HashMap,
+	format,
+	string::{String, ToString},
+};
 
+#[cfg(feature = "legacy")]
 use lazy_static::lazy_static;
+#[cfg(feature = "legacy")]
 use regex::Regex;
 
+pub mod digits;
+#[cfg(feature = "legacy")]
 pub mod english;
+pub mod illion;
+#[cfg(feature = "legacy")]
 pub mod latin;
+pub mod ordinal;
+#[cfg(feature = "legacy")]
 pub mod util;
+pub mod writer;
 
+/// A language supported by the core.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Language {
+	/// English words.
+	English,
+}
+
+impl Language {
+	/// Looks up a language by its two-letter code.
+	///
+	/// Returns `None` for codes the core does not implement.
+	pub fn from_code(code: &str) -> Option<Self> {
+		match code {
+			"en" => Some(Self::English),
+			_ => None,
+		}
+	}
+}
+
+#[cfg(feature = "legacy")]
 pub type LanguageOptions = HashMap<String, String>;
+#[cfg(feature = "legacy")]
 pub type ToWordsReturn = Result<String, ToWordsError>;
+#[cfg(feature = "legacy")]
 pub type LanguagesMap =
 	HashMap<String, fn(&str, &LanguageOptions) -> ToWordsReturn>;
 
+#[cfg(feature = "legacy")]
 lazy_static! {
 	static ref IS_NUMBER_REGEX: Regex = Regex::new(
 		pomsky! { ^ "-"? (([d]+ "."?) | ("." [d]+) | ([d]+ "." [d]+)) $ }
@@ -22,17 +73,36 @@ lazy_static! {
 	.unwrap();
 }
 
+#[cfg(feature = "legacy")]
 #[derive(Serialize, Deserialize)]
 pub struct ToWordsOptions {
 	pub language: String,
 }
 
-#[derive(Serialize, Deserialize)]
+/// An error from converting a number to words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "legacy", derive(Serialize, Deserialize))]
 pub enum ToWordsError {
+	/// The input is not a valid number.
 	NotANumber,
+	/// The requested language has no implementation.
 	UnimplementedLanguage,
 }
 
+impl core::fmt::Display for ToWordsError {
+	fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+		match self {
+			Self::NotANumber => f.write_str("not a number"),
+			Self::UnimplementedLanguage => {
+				f.write_str("unimplemented language")
+			}
+		}
+	}
+}
+
+impl core::error::Error for ToWordsError {}
+
+#[cfg(feature = "legacy")]
 fn add_default_languages(languages: &mut LanguagesMap) {
 	if !languages.contains_key("en") {
 		languages.insert("en".to_string(), english::to_words);
@@ -42,6 +112,7 @@ fn add_default_languages(languages: &mut LanguagesMap) {
 	}
 }
 
+#[cfg(feature = "legacy")]
 pub fn to_words(
 	number: &str,
 	options: &ToWordsOptions,

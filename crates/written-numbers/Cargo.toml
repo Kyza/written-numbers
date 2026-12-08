@@ -22,6 +22,11 @@ categories = [
 [lib]
 crate-type = ["rlib"]
 
+[features]
+default = ["legacy"]
+# The std-backed implementation the no_std rewrite is replacing.
+legacy = []
+
 [lints]
 workspace = true
 

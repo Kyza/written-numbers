@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, string::String, vec::Vec};
 
 use core::hash::Hash;
 
