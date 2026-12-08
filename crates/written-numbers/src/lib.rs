@@ -57,6 +57,15 @@ pub type ToWordsReturn = Result<String, ToWordsError>;
 pub type LanguagesMap =
 	HashMap<String, fn(&str, &LanguageOptions) -> ToWordsReturn>;
 
+/// Options for English output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EnglishOptions {
+	/// Whether to say `and` between hundreds and the rest of a group.
+	pub hundred_and: bool,
+	/// Whether to separate groups with commas.
+	pub commas: bool,
+}
+
 /// A validated number split into its sign, whole digits and fraction digits.
 ///
 /// Leading zeros are stripped from the whole part (an all-zero whole part
