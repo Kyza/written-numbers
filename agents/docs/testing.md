@@ -62,6 +62,37 @@ The only difference today is the legacy misspelling of `nineteen` (2 801
 rows). Misspelling fixes are differences like any other and need an entry.
 New entries are reviewed by the user.
 
+## Differential fuzz
+
+A one-off differential fuzz compared the rewrite with the legacy engine at
+commit `3740adf`. The harness is temporary and is not committed: a batch
+example in a `git archive 3740adf` checkout outside this repository reads
+`<flags>\t<number>` lines and prints the legacy result, while a scratch crate
+runs the same corpus through `write_words`.
+
+- Corpus: 100 000 deterministic cases from an xorshift64 seeded with
+  `0xC0FFEE`. Lengths are mostly 1-30 digits, some 31-300, a few 301-1 000 and
+  a rare 1 001-5 000. Forms include integers, `digits.`, `.digits`,
+  `digits.digits`, negatives, leading zeros and trailing fractional zeros.
+  Every English option combination appears, Latin is about 1%, and a few
+  invalid strings are included.
+- Comparison: the corpus is fed to both engines, then the outputs are zipped
+  line by line. A mismatch counts as explained only when replacing `ninteen`
+  with `nineteen` in the legacy text makes it byte-identical to the new text.
+  The scratch commands were:
+
+  ```sh
+  ./fuzz/target/release/wn-fuzz gen corpus.tsv
+  <legacy>/target/release/examples/batch < corpus.tsv > legacy.out
+  ./fuzz/target/release/wn-fuzz run corpus.tsv new.out
+  python3 compare.py corpus.tsv legacy.out new.out
+  ```
+
+- Result: `cases: 100000`, `byte-identical matches: 90539`, `mismatches:
+  9461`, `explained by ninteen->nineteen: 9461`, `unexplained: 0`.
+
+No parity bug was found beyond the already reviewed nineteen misspelling.
+
 ## Zero-allocation test
 
 The core path must not allocate. `tests/zero_alloc.rs` installs a counting
