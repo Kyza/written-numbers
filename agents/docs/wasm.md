@@ -108,9 +108,9 @@ Notes:
   resulting string is exactly `"true"`.
 - The number is validated before the language is looked up, so an invalid
   number reports `"NotANumber"` even when the language is unknown.
-- English (`en`) is the only language the core implements. Latin (`la`) is a
-  valid language code in the published package but returns
-  `"UnimplementedLanguage"` here.
+- English (`en`) is the only language the core implements. Latin (`la`) was
+  removed in 0.2.0; the code still parses but returns
+  `"UnimplementedLanguage"`.
 
 ## Zero-copy entry point
 

@@ -37,18 +37,11 @@ with `0x9E3779B97F4A7C15`. It covers:
   decimals;
 - Latin 0-99, which records the legacy `UnimplementedLanguage` error.
 
-## Fixture checksum rule
+The fixture README records the regeneration command, the line count and the
+SHA-256. The fixture is an artifact: `examples/snapshot.rs` now prints the
+rewrite's output and must not overwrite `legacy.tsv`.
 
-The fixture is an artifact, not scratch. Its README records the regeneration
-command, the line count and the SHA-256. After changing or regenerating it,
-update all three and verify with:
-
-```sh
-wc -l crates/written-numbers/tests/fixtures/legacy.tsv
-sha256sum crates/written-numbers/tests/fixtures/legacy.tsv
-```
-
-## Known differences (planned for the rewrite)
+## Known differences
 
 The rewrite must not change English output silently. Every row whose new
 output differs from the fixture is listed in
@@ -58,21 +51,23 @@ output differs from the fixture is listed in
 number	flags	legacy	new	reason
 ```
 
-The parity test asserts the allow-list in both directions:
+The parity test in `tests/compat.rs` asserts the allow-list in both
+directions:
 
 - a fixture row may differ only when it has an entry;
 - every entry must still differ. If a legacy/new pair becomes equal, the test
   fails and the entry must be removed. The list may not rot.
 
-Misspelling fixes are differences like any other and need an entry. New
-entries are reviewed by the user.
+The only difference today is the legacy misspelling of `nineteen` (2 801
+rows). Misspelling fixes are differences like any other and need an entry.
+New entries are reviewed by the user.
 
-## Zero-allocation test (planned for the rewrite)
+## Zero-allocation test
 
-The core path must not allocate. A test installs a counting global allocator,
-calls the core entry point for representative inputs, and asserts the counter
-did not move. The allocator lives in the test (or an integration test), never
-in the core; the core writes into the caller's `core::fmt::Write`.
+The core path must not allocate. `tests/zero_alloc.rs` installs a counting
+global allocator, calls `write_words` for representative inputs, and asserts
+the counter did not move. The allocator lives in the test, never in the core;
+the core writes into the caller's `core::fmt::Write`.
 
 ## Gates
 

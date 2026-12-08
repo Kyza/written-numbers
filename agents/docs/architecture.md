@@ -1,59 +1,62 @@
 # Architecture
 
-`written-numbers` turns a number string into words. The English path is the
-only implemented one; Latin has vocabulary but its entry point currently
-returns `UnimplementedLanguage`.
+`written-numbers` turns a number string into words. English is the only
+implemented language; the language set is a closed enum.
 
 ## Stages
 
-| Stage | Owner today | What happens |
+| Stage | Owner | What happens |
 | --- | --- | --- |
-| Input validation | `crates/written-numbers/src/lib.rs` | `IS_NUMBER_REGEX` accepts an optional `-`, then digits, `.digits`, `digits.` or `digits.digits`. Anything else is `ToWordsError::NotANumber`. |
-| Normalization | `crates/written-numbers/src/lib.rs` | Leading zeros and the sign are stripped, `.5` becomes `0.5`, an empty body becomes `0`, the sign is put back, and trailing decimal zeros (and a trailing `.`) are removed. |
-| 3-digit chunks | `crates/written-numbers/src/util.rs` | `chunk_number` walks the string right to left, reverses each group and pads the most significant group to three digits. |
-| English words | `crates/written-numbers/src/english.rs` | `hundreds_word`, `thousands_word` and `illions_word` name each chunk; `illion_name` builds the illion stem from Latin roots. |
-| Ordinals | `crates/written-numbers/src/english.rs` | `to_ordinal` rewrites the last word of the finished string. |
-| Joining | `crates/written-numbers/src/english.rs` | Chunks are joined with a space or `, `, prefixed with `negative` when needed, and decimals are appended after `point`. |
+| Input validation | `crates/written-numbers/src/lib.rs` | `is_number` accepts an optional `-`, then digits, `.digits`, `digits.` or `digits.digits` with at most one dot. Anything else is `ToWordsError::NotANumber`. |
+| Normalization | `crates/written-numbers/src/lib.rs` | `normalize` splits the sign, strips leading zeros from the whole part (all-zero becomes `"0"`) and trailing zeros from the fraction. |
+| 3-digit chunks | `crates/written-numbers/src/digits.rs` | `Chunks` yields `(index, [u8; 3])` most significant first, padding the leading group. `write_groups` skips empty non-leading groups and names each one. |
+| English words | `crates/written-numbers/src/digits.rs` | `hundreds_word`, `thousands_word` and `illions_word` write each group from the `ONES`, `TEENS` and `TENS` tables. |
+| Illion names | `crates/written-numbers/src/illion.rs` | `write_illion_name` chunks the illion index, maps each group to Latin roots and combiner letters, and appends `llion`. |
+| Ordinals | `crates/written-numbers/src/ordinal.rs` | `OrdinalWriter` buffers the final word and rewrites it with the suffix rules as it finishes. |
+| Joining | `crates/written-numbers/src/lib.rs` | `write_english` writes the sign, the whole part, and then `point` plus the decimal words and place ordinal. |
 
 ## Public types
 
 All of these live in `crates/written-numbers/src/lib.rs`.
 
-- `ToWordsOptions { language: String }` selects the language.
-- `LanguageOptions` is a `HashMap<String, String>` of per-call switches:
-  `hundred_and`, `commas`, `ordinal`, and Latin `form`/`gender`.
-- `LanguagesMap` maps a language code to a `fn(&str, &LanguageOptions) -> ToWordsReturn`. `to_words` inserts `english::to_words` under `en` and `latin::to_words` under `la` when they are missing.
-- `ToWordsError` is `NotANumber` or `UnimplementedLanguage`.
-- `to_words(number, options, language_options, languages) -> Result<String, ToWordsError>` is the entry point.
+- `Language`: a closed enum with `English` only. `Language::from_code`
+  maps `"en"` and rejects everything else.
+- `EnglishOptions { hundred_and, commas, ordinal }` are the per-call
+  switches.
+- `Options { language, english }` bundles the language and its options.
+- `ToWordsError` is `NotANumber`, `UnimplementedLanguage` or
+  `BufferTooSmall`.
+- `write_words(number, options, out) -> Result<(), ToWordsError>` is the
+  entry point; `out` is any `core::fmt::Write`.
 
 ## English flow
 
-`english::to_words` handles `"0"` and `"-0"` directly, splits the sign, whole
-part and decimals, then chunks the whole part. Walking the chunks from most
-significant to least, index `0` is the hundreds group, index `1` is thousands,
-and the rest are illions. Empty chunks are skipped but still advance the
-illion index. Decimal digits are converted recursively with `ordinal` forced
-off, and the decimal place (`10^n`) is converted with `ordinal` forced on.
+`write_english` normalizes the input, then handles the normalized zero
+directly: legacy returns before applying the ordinal option, so `0` with
+`ordinal` stays `zero` instead of `zeroth`. A negative number is prefixed with
+`negative`.
 
-Illion naming is separate from the chunk words: `illion_part_numbers` chunks
-the illion exponent, `illion_parts` maps each digit to a Latin root,
-`combine_illion_parts` joins the roots with `lli` and picks the `s`/`x`/`m`/`n`
-combiner from regexes, and `illion_name` appends `llion`.
+The whole part goes through `digits::write_groups`. Walking chunks from most
+significant to least, index `0` is the hundreds group, index `1` is thousands
+and the rest are illions, where million is index `1` passed to
+`write_illion_name`. Groups are joined by a space or `, ` when `commas` is
+set. An ordinal run wraps the writer in `OrdinalWriter`, which turns only the
+last word ordinal.
 
-`util::map_has_value` compares a map value with an expected value. Callers
-currently build the key and expected value `String`s themselves.
+Decimal digits are converted recursively with `ordinal` forced off, then the
+place (`10^n`) is written with `ordinal` forced on by `write_decimal_place`.
 
-## Target shape
+## Design
 
-The `no_std` rewrite keeps these stages but changes the boundary: validation,
-normalization and chunking feed a writer instead of a `String`, and the
-English vocabulary writes directly into `core::fmt::Write`. The 3-digit chunks
-become a stream rather than `Vec<Vec<char>>`, and the language set is a closed
-enum rather than `LanguagesMap`. See [no-std.md](no-std.md).
+Validation, normalization and chunking feed a writer instead of a `String`,
+the chunks are a stream rather than `Vec<Vec<char>>`, and the language set is
+a closed enum rather than a `HashMap` of function pointers. See
+[no-std.md](no-std.md).
 
 ## Wasm
 
 `crates/written-numbers-wasm/src/lib.rs` is the only std crate. It converts
-`JsValue` options with `serde-wasm-bindgen` and calls the core entry point.
+`JsValue` options with `serde-wasm-bindgen`, and `to_words_into` reads a
+four-byte header with `zerocopy` and writes through `SliceWriter`.
 `crates/written-numbers-wasm/src/index.ts` is the TypeScript wrapper. See
 [wasm.md](wasm.md).
