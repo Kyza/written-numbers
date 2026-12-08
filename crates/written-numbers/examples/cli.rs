@@ -1,4 +1,12 @@
+//! Converts one number to words from the command line.
+
 use clap::Parser;
+use peak_alloc::PeakAlloc;
+use rand::prelude::*;
+
+use written_numbers::{
+	EnglishOptions, Language, Options, ToWordsError, write_words,
+};
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -25,18 +33,16 @@ struct Args {
 	memory: bool,
 }
 
-use maplit::hashmap;
-use written_numbers::*;
-
-use peak_alloc::PeakAlloc;
-
-use rand::prelude::*;
-
 #[global_allocator]
 static PEAK_ALLOC: PeakAlloc = PeakAlloc;
 
-fn str_cap(s: &str) -> String {
-	format!("{}{}", (&s[..1].to_string()).to_uppercase(), &s[1..])
+/// Capitalizes the first character of `text`.
+fn capitalize(text: &str) -> String {
+	let mut chars = text.chars();
+	match chars.next() {
+		Some(first) => first.to_uppercase().chain(chars).collect(),
+		None => String::new(),
+	}
 }
 
 fn main() {
@@ -45,38 +51,50 @@ fn main() {
 	let mut number = args.number;
 
 	if number == "random" {
-		number = format!("{}", rand::thread_rng().gen_range(1..999));
-		let mut zero_count = rand::thread_rng().gen_range(2..999997);
+		let mut rng = rand::thread_rng();
+		number = rng.gen_range(1..999).to_string();
+		let mut zero_count = rng.gen_range(2..999997);
 		while zero_count > 0 {
-			number += "000";
+			number.push_str("000");
 			zero_count -= 1;
 		}
 	}
 
-	let result = to_words(
-		&number,
-		&ToWordsOptions {
-			language: args.language.to_string(),
-		},
-		&hashmap! {
-			"hundred_and".to_string() => (if args.hundred_and {"true"} else {"false"}).to_string(),
-			"commas".to_string() => (if args.commas {"true"} else {"false"}).to_string(),
-			"ordinal".to_string() => (if args.ordinal {"true"} else {"false"}).to_string(),
-		},
-		&mut hashmap! {},
-	);
+	let english = EnglishOptions {
+		hundred_and: args.hundred_and,
+		commas: args.commas,
+		ordinal: args.ordinal,
+	};
+	let language = Language::from_code(&args.language);
+	let options = Options {
+		language: language.unwrap_or_default(),
+		english,
+	};
+
+	let mut words = String::new();
+	let result = write_words(&number, &options, &mut words);
+
+	// Legacy validates the number before it looks up the language, so an
+	// invalid number wins over an unknown language code.
+	let result = match (language, result) {
+		(None, Err(ToWordsError::NotANumber)) => {
+			Err(ToWordsError::NotANumber)
+		}
+		(None, _) => Err(ToWordsError::UnimplementedLanguage),
+		(Some(_), result) => result,
+	};
 
 	match result {
-		Ok(result) => {
+		Ok(()) => {
 			if args.match_case.is_uppercase() {
-				println!("{}", str_cap(&result));
+				println!("{}", capitalize(&words));
 			} else {
-				println!("{result}");
+				println!("{words}");
 			}
 		}
 		Err(err) => match err {
 			ToWordsError::NotANumber => {
-				println!("\"{}\" is not a valid number.", number);
+				println!("\"{number}\" is not a valid number.");
 			}
 			ToWordsError::UnimplementedLanguage => {
 				println!(
@@ -92,6 +110,6 @@ fn main() {
 
 	if args.memory {
 		let peak_mem = PEAK_ALLOC.peak_usage_as_mb();
-		println!("Peak memory: {} MB", peak_mem);
+		println!("Peak memory: {peak_mem} MB");
 	}
 }

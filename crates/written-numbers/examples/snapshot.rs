@@ -1,14 +1,14 @@
-//! Prints a deterministic TSV snapshot of the legacy English/Latin behavior.
+//! Prints a deterministic TSV snapshot of the number-to-words output.
 //!
-//! One row per case: `number \t flags \t result`.
+//! One row per case: `number \t flags \t result`. The corpus is the one
+//! frozen in `tests/fixtures/legacy.tsv`, so a diff shows behavior changes.
 //! Run with:
 //! `cargo run --release -p written-numbers --example snapshot`
 
-use std::collections::HashMap;
 use std::io::{self, BufWriter, Write};
 
 use written_numbers::{
-	to_words, LanguageOptions, ToWordsError, ToWordsOptions,
+	EnglishOptions, Language, Options, ToWordsError, write_words,
 };
 
 const SEED: u64 = 0x9E37_79B9_7F4A_7C15;
@@ -90,18 +90,12 @@ const FLAG_COMBOS: [Flags; 8] = [
 	},
 ];
 
-fn language_options(flags: Flags) -> LanguageOptions {
-	let mut options = LanguageOptions::new();
-	if flags.and {
-		options.insert("hundred_and".to_string(), "true".to_string());
+fn language_options(flags: Flags) -> EnglishOptions {
+	EnglishOptions {
+		hundred_and: flags.and,
+		commas: flags.commas,
+		ordinal: flags.ordinal,
 	}
-	if flags.commas {
-		options.insert("commas".to_string(), "true".to_string());
-	}
-	if flags.ordinal {
-		options.insert("ordinal".to_string(), "true".to_string());
-	}
-	options
 }
 
 fn flags_label(language: &str, flags: Flags) -> String {
@@ -131,18 +125,23 @@ fn assert_single_line(field: &str, what: &str) {
 	);
 }
 
-fn words(number: &str, language: &str, options: &LanguageOptions) -> String {
-	let result = to_words(
-		number,
-		&ToWordsOptions {
-			language: language.to_string(),
-		},
-		options,
-		&mut HashMap::new(),
-	);
+fn words(number: &str, language: &str, english: &EnglishOptions) -> String {
+	let mut out = String::new();
+	let Some(language) = Language::from_code(language) else {
+		// The legacy entry point validates before it looks up the language.
+		return match write_words(number, &Options::default(), &mut out) {
+			Err(ToWordsError::NotANumber) => "!NotANumber".to_string(),
+			_ => "!UnimplementedLanguage".to_string(),
+		};
+	};
 
-	match result {
-		Ok(words) => words,
+	let options = Options {
+		language,
+		english: *english,
+	};
+
+	match write_words(number, &options, &mut out) {
+		Ok(()) => out,
 		Err(ToWordsError::NotANumber) => "!NotANumber".to_string(),
 		Err(ToWordsError::UnimplementedLanguage) => {
 			"!UnimplementedLanguage".to_string()
@@ -164,7 +163,7 @@ fn emit(
 	number: &str,
 	language: &str,
 	flags: Flags,
-	options: &LanguageOptions,
+	options: &EnglishOptions,
 ) {
 	let result = words(number, language, options);
 	write_row(out, number, &flags_label(language, flags), &result);
@@ -198,7 +197,7 @@ fn main() {
 	let stdout = io::stdout();
 	let mut out = BufWriter::new(stdout.lock());
 
-	let default_options = LanguageOptions::new();
+	let default_options = EnglishOptions::default();
 
 	// Every small integer with default options.
 	for number in 0..=100_000usize {
