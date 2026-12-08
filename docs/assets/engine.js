@@ -1,0 +1,186 @@
+// Chooses between the main thread and a reusable worker for a conversion.
+//
+// Light input stays synchronous on the page. Heavy input goes to one module
+// worker; a newer request cancels the old one so a runaway power can be
+// stopped by terminating the worker.
+
+import {
+	convertWithWasm,
+	digitCount,
+	evaluateInput,
+	messageFor,
+	PLAIN_NUMBER,
+} from "./conversion.js";
+
+export const WORKER_DIGIT_THRESHOLD = 500_000;
+
+const MAX_EXPRESSION_LENGTH = 10_000;
+const NUMBER_LITERAL = /\d+(?:\.\d*)?/g;
+
+let worker = null;
+let workerUnavailable = false;
+let nextRequestId = 1;
+let generation = 0;
+// Requests posted to the current worker, by id.
+const pending = new Map();
+
+// Whether any numeric literal in an expression is longer than the threshold.
+function hasLongLiteral(text) {
+	for (const match of text.matchAll(NUMBER_LITERAL)) {
+		if (digitCount(match[0]) > WORKER_DIGIT_THRESHOLD) return true;
+	}
+	return false;
+}
+
+// Whether the input is heavy enough to hand to the worker.
+export function shouldUseWorker(input) {
+	const text = input.trim();
+	if (text === "") return false;
+	if (PLAIN_NUMBER.test(text)) {
+		return digitCount(text) > WORKER_DIGIT_THRESHOLD;
+	}
+	return (
+		text.length > MAX_EXPRESSION_LENGTH ||
+		text.includes("^") ||
+		hasLongLiteral(text)
+	);
+}
+
+function cancelRunningWorker() {
+	if (!worker || pending.size === 0) return;
+	worker.terminate();
+	worker = null;
+	for (const entry of pending.values()) entry.resolve({ superseded: true });
+	pending.clear();
+}
+
+function handleMessage(event) {
+	const entry = pending.get(event.data.id);
+	// A reply from a superseded request has no entry and is dropped.
+	if (!entry) return;
+	pending.delete(event.data.id);
+	entry.resolve(event.data);
+}
+
+function handleError(event) {
+	const failed = [...pending.values()];
+	pending.clear();
+	const failedWorker = worker;
+	worker = null;
+	workerUnavailable = true;
+	failedWorker?.terminate();
+	for (const entry of failed) {
+		entry.reject(new Error(event.message || "Worker failed"));
+	}
+}
+
+function ensureWorker() {
+	if (worker) return worker;
+	if (workerUnavailable) return null;
+	try {
+		worker = new Worker(new URL("./engine.worker.js", import.meta.url), {
+			type: "module",
+		});
+	} catch (error) {
+		workerUnavailable = true;
+		console.warn("Worker unavailable; using the main thread.", error);
+		return null;
+	}
+	worker.addEventListener("message", handleMessage);
+	worker.addEventListener("error", handleError);
+	return worker;
+}
+
+function requestWorker(activeWorker, input, header) {
+	const id = nextRequestId++;
+	return new Promise((resolve, reject) => {
+		pending.set(id, { resolve, reject });
+		activeWorker.postMessage({ id, input, header });
+	});
+}
+
+function convertOnMainThread(input, header) {
+	const started = performance.now();
+	const evaluated = evaluateInput(input);
+	if (!evaluated.ok) {
+		return {
+			ok: false,
+			error: evaluated.error,
+			position: evaluated.position,
+			engine: "main",
+		};
+	}
+
+	const converted = convertWithWasm(evaluated.text, header);
+	const ms = performance.now() - started;
+	if (!converted.ok) {
+		return {
+			ok: false,
+			error: messageFor(converted.code),
+			position: null,
+			name: converted.name,
+			decimal: evaluated.text,
+			digits: evaluated.digits,
+			engine: "main",
+			ms,
+		};
+	}
+
+	return {
+		ok: true,
+		words: converted.words,
+		decimal: evaluated.text,
+		digits: evaluated.digits,
+		bytes: converted.bytes,
+		engine: "main",
+		ms,
+	};
+}
+
+/**
+ * Converts `input` to words, using the worker when it is heavy.
+ *
+ * Resolves to `{ ok, words, decimal, digits, engine, ms }`, an error object
+ * with `error` and `position`, or `{ superseded: true }` when a newer request
+ * replaced this one. A worker that cannot start falls back to the main thread.
+ */
+export async function convert(input, header) {
+	const requestGeneration = ++generation;
+	cancelRunningWorker();
+
+	if (!shouldUseWorker(input)) return convertOnMainThread(input, header);
+
+	const activeWorker = ensureWorker();
+	if (!activeWorker) return convertOnMainThread(input, header);
+
+	let reply;
+	try {
+		reply = await requestWorker(activeWorker, input, header);
+	} catch {
+		if (requestGeneration !== generation) {
+			return { superseded: true, engine: "worker" };
+		}
+		return convertOnMainThread(input, header);
+	}
+
+	if (requestGeneration !== generation) {
+		return { superseded: true, engine: "worker" };
+	}
+	if (!reply.ok) {
+		return {
+			ok: false,
+			error: reply.error,
+			position: reply.position,
+			name: reply.name,
+			engine: "worker",
+		};
+	}
+	return {
+		ok: true,
+		words: reply.words,
+		decimal: reply.decimal,
+		digits: reply.digits,
+		engine: "worker",
+		ms: reply.ms,
+	};
+}

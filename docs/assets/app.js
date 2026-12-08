@@ -1,24 +1,17 @@
 // Converter page: runs the vendored wasm and wires the controls, URL and
-// localStorage. Every conversion goes through `to_words_into`, which writes
-// into a caller-provided buffer and returns the byte count or a negative
-// error code.
+// localStorage. Conversions go through the engine, which keeps light input on
+// the main thread and hands heavy input to a worker.
 
-import init, { to_words_into } from "../wasm/written_numbers_wasm.js";
-import { evaluateExpression } from "./math.js";
+import init from "../wasm/written_numbers_wasm.js";
+import { convert as convertNumber, shouldUseWorker } from "./engine.js";
+import {
+	digitCount,
+	evaluateInput,
+	PLAIN_NUMBER,
+} from "./conversion.js";
 
 const STORAGE_KEY = "written-numbers:converter";
 const MAX_AUTO_DIGITS = 1000;
-const INITIAL_BUFFER = 256;
-// A plain decimal skips the evaluator and keeps the original conversion path.
-const PLAIN_NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
-
-const ERROR_NAMES = {
-	"-1": "BufferTooSmall",
-	"-2": "NotANumber",
-	"-3": "UnimplementedLanguage",
-	"-4": "BadOptions",
-	"-5": "OutputTooLong",
-};
 
 const els = {
 	input: document.querySelector("#number-input"),
@@ -114,10 +107,6 @@ function syncControls() {
 	els.commas.checked = state.commas;
 }
 
-function digitCount(text) {
-	return (text.match(/\d/g) ?? []).length;
-}
-
 function setResult(text, stateName) {
 	els.result.textContent = text;
 	els.result.dataset.state = stateName;
@@ -130,22 +119,6 @@ function setMeta(text) {
 function formatDuration(ms) {
 	if (ms < 0.001) return "<1 µs";
 	return ms < 1 ? `${(ms * 1000).toFixed(0)} µs` : `${ms.toFixed(2)} ms`;
-}
-
-// The input is a math expression. A plain decimal keeps the old path; anything
-// else is evaluated first. This is the single call site the math runs behind,
-// so a future worker handoff only has to move this function.
-function evaluateInput(source) {
-	const text = source.trim();
-	if (text === "" || PLAIN_NUMBER.test(text)) {
-		return {
-			ok: true,
-			text: source,
-			digits: digitCount(source),
-			plain: true,
-		};
-	}
-	return evaluateExpression(source);
 }
 
 function previewDecimal(text) {
@@ -162,93 +135,121 @@ function errorText(result) {
 	return `${result.error} at ${result.position}.`;
 }
 
-function convert() {
-	const generation = ++state.generation;
-	const expression = state.number;
-	const evaluated = evaluateInput(expression);
+function optionsHeader() {
+	return new Uint8Array([
+		state.hundredAnd ? 1 : 0,
+		state.commas ? 1 : 0,
+		state.ordinal ? 1 : 0,
+		0, // Language::English
+	]);
+}
 
-	if (!evaluated.ok) {
-		hideLengthWarning();
-		showEvaluated(null);
-		state.words = "";
-		setResult(errorText(evaluated), "error");
-		setMeta("");
-		return;
-	}
-
-	const number = evaluated.text;
-	const digits = evaluated.digits;
-	showEvaluated(evaluated.plain ? null : number);
-
+// Pauses a conversion whose result is long enough to be expensive.
+function pauseForLength(digits, expression) {
 	if (digits > MAX_AUTO_DIGITS && state.confirmedLongInput !== expression) {
 		showLengthWarning(digits);
+		els.result.dataset.engine = shouldUseWorker(expression)
+			? "worker"
+			: "main";
 		setResult(
 			"This number is long enough that converting it automatically is paused.",
 			"empty",
 		);
 		setMeta(`${digits.toLocaleString()} digits`);
 		state.words = "";
+		return true;
+	}
+	return false;
+}
+
+async function runConversion(generation, input, digits, showDecimal) {
+	// Yield one frame so the loading state paints before the wasm call or the
+	// worker handoff.
+	await new Promise((resolve) => requestAnimationFrame(resolve));
+	if (generation !== state.generation) return;
+
+	const result = await convertNumber(input, optionsHeader());
+	if (generation !== state.generation) return;
+
+	if (!result.ok) {
+		state.words = "";
+		els.result.dataset.engine = result.engine;
+		setResult(
+			typeof result.position === "number"
+				? `${result.error} at ${result.position}.`
+				: result.error,
+			"error",
+		);
+		setMeta(digits ? `${digits.toLocaleString()} digits` : "");
 		return;
 	}
 
-	hideLengthWarning();
-	setResult("Converting…", "loading");
-	setMeta(digits ? `${digits.toLocaleString()} digits` : "");
-
-	// Yield one frame so the loading state paints before the wasm call.
-	requestAnimationFrame(() => {
-		if (generation !== state.generation) return;
-
-		const header = new Uint8Array([
-			state.hundredAnd ? 1 : 0,
-			state.commas ? 1 : 0,
-			state.ordinal ? 1 : 0,
-			0, // Language::English
-		]);
-
-		let out = new Uint8Array(INITIAL_BUFFER);
-		let written;
-		const start = performance.now();
-		for (;;) {
-			written = to_words_into(number, header, out);
-			// -1 is BufferTooSmall: grow and retry.
-			if (written !== -1 || out.length > 1 << 26) break;
-			out = new Uint8Array(out.length * 2);
-		}
-		const elapsed = performance.now() - start;
-
-		if (generation !== state.generation) return;
-
-		if (written >= 0) {
-			state.words = new TextDecoder().decode(out.subarray(0, written));
-			setResult(state.words, "ok");
-			setMeta(
-				`${digits.toLocaleString()} digits · ${formatDuration(elapsed)} · ${written.toLocaleString()} bytes`,
-			);
-			return;
-		}
-
-		state.words = "";
-		setResult(messageFor(written), "error");
-		setMeta(
-			`${digits.toLocaleString()} digits · ${ERROR_NAMES[written] ?? written}`,
-		);
-	});
+	showEvaluated(showDecimal ? result.decimal : null);
+	state.words = result.words;
+	els.result.dataset.engine = result.engine;
+	setResult(result.words, "ok");
+	const bytes =
+		result.bytes === undefined
+			? ""
+			: ` · ${result.bytes.toLocaleString()} bytes`;
+	setMeta(
+		`${result.digits.toLocaleString()} digits · ${formatDuration(result.ms)}${bytes}`,
+	);
 }
 
-function messageFor(code) {
-	switch (code) {
-		case -2:
-			return "Not a number. Enter digits, an optional minus sign and at most one decimal point.";
-		case -3:
-			return "That language is not implemented. Only English is available.";
-		case -4:
-			return "The options header was rejected. This page always sends four bytes, so this is a bug.";
-		case -5:
-			return "The result is longer than the wasm binding can report.";
-		default:
-			return `Conversion failed with code ${code}.`;
+async function convert() {
+	const generation = ++state.generation;
+	const expression = state.number;
+
+	if (PLAIN_NUMBER.test(expression.trim())) {
+		const digits = digitCount(expression);
+		showEvaluated(null);
+		if (pauseForLength(digits, expression)) return;
+		hideLengthWarning();
+		setResult("Converting…", "loading");
+		setMeta(digits ? `${digits.toLocaleString()} digits` : "");
+		await runConversion(generation, expression, digits, false);
+		return;
 	}
+
+	if (shouldUseWorker(expression)) {
+		// The worker evaluates too, so the page never runs a heavy expression
+		// itself. It also keeps the tab responsive, so the long-input pause is
+		// not needed on this path.
+		showEvaluated(null);
+		hideLengthWarning();
+		setResult("Converting…", "loading");
+		setMeta("");
+		await runConversion(generation, expression, 0, true);
+		return;
+	}
+
+	const evaluated = evaluateInput(expression);
+	if (!evaluated.ok) {
+		hideLengthWarning();
+		showEvaluated(null);
+		state.words = "";
+		els.result.dataset.engine = "main";
+		setResult(errorText(evaluated), "error");
+		setMeta("");
+		return;
+	}
+
+	showEvaluated(evaluated.plain ? null : evaluated.text);
+	if (pauseForLength(evaluated.digits, expression)) return;
+	hideLengthWarning();
+	setResult("Converting…", "loading");
+	setMeta(
+		evaluated.digits ? `${evaluated.digits.toLocaleString()} digits` : "",
+	);
+	// Pass the evaluated decimal so the engine does not run the expression a
+	// second time on the main-thread path.
+	await runConversion(
+		generation,
+		evaluated.text,
+		evaluated.digits,
+		!evaluated.plain,
+	);
 }
 
 function showLengthWarning(digits) {
