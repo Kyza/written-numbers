@@ -27,13 +27,8 @@ crate-type = ["cdylib", "rlib"]
 workspace = true
 
 [dependencies]
-lazy_static = "1.4.0"
-strum_macros = "0.24.3"
-maplit = "1.0.2"
-phf = { version = "0.11.1", features = ["macros"] }
 wasm-bindgen = "0.2"
 serde = { version = "1.0", features = ["derive"] }
 serde-wasm-bindgen = "0.4"
 
 written-numbers = { path = "../written-numbers" }
-js-sys = "0.3.61"

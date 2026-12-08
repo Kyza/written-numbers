@@ -1,41 +1,24 @@
 //! Converts numbers to words without allocating.
 //!
-//! The English path streams into a [`core::fmt::Write`] sink. The `legacy`
-//! feature enables the std-backed implementation used by the wasm bridge.
+//! The English path streams into a [`core::fmt::Write`] sink.
 
 #![no_std]
 
 use core::fmt::{self, Write};
 
-// The legacy English and Latin modules still use std collections and regex.
-// They are gated behind `legacy` until the no_std rewrite replaces them.
-#[cfg(any(test, feature = "legacy"))]
+#[cfg(test)]
 extern crate std;
 
-#[cfg(feature = "legacy")]
-use serde::{Deserialize, Serialize};
-
-#[cfg(feature = "legacy")]
-use std::{
-	collections::HashMap,
-	string::{String, ToString},
-};
-
 pub mod digits;
-#[cfg(feature = "legacy")]
-pub mod english;
 pub mod illion;
-#[cfg(feature = "legacy")]
-pub mod latin;
 pub mod ordinal;
-#[cfg(feature = "legacy")]
-pub mod util;
 pub mod writer;
 
 /// A language supported by the core.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Language {
 	/// English words.
+	#[default]
 	English,
 }
 
@@ -51,14 +34,6 @@ impl Language {
 	}
 }
 
-#[cfg(feature = "legacy")]
-pub type LanguageOptions = HashMap<String, String>;
-#[cfg(feature = "legacy")]
-pub type ToWordsReturn = Result<String, ToWordsError>;
-#[cfg(feature = "legacy")]
-pub type LanguagesMap =
-	HashMap<String, fn(&str, &LanguageOptions) -> ToWordsReturn>;
-
 /// Options for English output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct EnglishOptions {
@@ -68,6 +43,15 @@ pub struct EnglishOptions {
 	pub commas: bool,
 	/// Whether to write the last word as an ordinal.
 	pub ordinal: bool,
+}
+
+/// The language to write in and its options.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Options {
+	/// The output language.
+	pub language: Language,
+	/// Options for English output.
+	pub english: EnglishOptions,
 }
 
 /// A validated number split into its sign, whole digits and fraction digits.
@@ -133,15 +117,8 @@ fn normalize(number: &str) -> Option<Normalized<'_>> {
 	})
 }
 
-#[cfg(feature = "legacy")]
-#[derive(Serialize, Deserialize)]
-pub struct ToWordsOptions {
-	pub language: String,
-}
-
 /// An error from converting a number to words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "legacy", derive(Serialize, Deserialize))]
 pub enum ToWordsError {
 	/// The input is not a valid number.
 	NotANumber,
@@ -170,13 +147,24 @@ fn buffer_too_small(_: fmt::Error) -> ToWordsError {
 	ToWordsError::BufferTooSmall
 }
 
-/// Writes the English words for `number` into `out`.
+/// Writes the words for `number` into `out`.
 ///
 /// # Errors
 ///
 /// Returns [`ToWordsError::NotANumber`] when `number` is not a number and
 /// [`ToWordsError::BufferTooSmall`] when `out` cannot hold the words.
 pub fn write_words(
+	number: &str,
+	options: &Options,
+	out: &mut impl fmt::Write,
+) -> Result<(), ToWordsError> {
+	match options.language {
+		Language::English => write_english(number, &options.english, out),
+	}
+}
+
+/// Writes `number` as English words into `out`.
+fn write_english(
 	number: &str,
 	options: &EnglishOptions,
 	out: &mut impl fmt::Write,
@@ -211,7 +199,7 @@ pub fn write_words(
 			ordinal: false,
 			..*options
 		};
-		write_words(normalized.fraction, &fraction_options, out)?;
+		write_english(normalized.fraction, &fraction_options, out)?;
 
 		out.write_char(' ').map_err(buffer_too_small)?;
 		write_decimal_place(normalized.fraction.len(), out)
@@ -279,52 +267,17 @@ fn write_scale(group: usize, out: &mut impl fmt::Write) -> fmt::Result {
 	}
 }
 
-#[cfg(feature = "legacy")]
-fn add_default_languages(languages: &mut LanguagesMap) {
-	if !languages.contains_key("en") {
-		languages.insert("en".to_string(), english::to_words);
-	}
-	if !languages.contains_key("la") {
-		languages.insert("la".to_string(), latin::to_words);
-	}
-}
-
-#[cfg(feature = "legacy")]
-pub fn to_words(
-	number: &str,
-	options: &ToWordsOptions,
-	language_options: &LanguageOptions,
-	languages: &mut LanguagesMap,
-) -> Result<String, ToWordsError> {
-	let Some(normalized) = normalize(number) else {
-		return Err(ToWordsError::NotANumber);
-	};
-
-	add_default_languages(languages);
-
-	let mut parsed_number = String::new();
-	if normalized.negative {
-		parsed_number.push('-');
-	}
-	parsed_number.push_str(normalized.whole);
-	if !normalized.fraction.is_empty() {
-		parsed_number.push('.');
-		parsed_number.push_str(normalized.fraction);
-	}
-
-	match languages.get(&options.language) {
-		Some(language) => (language)(&parsed_number, language_options),
-		None => Err(ToWordsError::UnimplementedLanguage),
-	}
-}
-
 #[cfg(test)]
 mod tests {
 	use std::string::String;
 
-	use super::{EnglishOptions, is_number, normalize, write_words};
+	use super::{EnglishOptions, Options, is_number, normalize, write_words};
 
-	fn words(number: &str, options: EnglishOptions) -> String {
+	fn words(number: &str, english: EnglishOptions) -> String {
+		let options = Options {
+			english,
+			..Options::default()
+		};
 		let mut out = String::new();
 		write_words(number, &options, &mut out).expect("a written number");
 		out
