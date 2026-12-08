@@ -1,0 +1,333 @@
+// Converter page: runs the vendored wasm and wires the controls, URL and
+// localStorage. Every conversion goes through `to_words_into`, which writes
+// into a caller-provided buffer and returns the byte count or a negative
+// error code.
+
+import init, { to_words_into } from "../wasm/written_numbers_wasm.js";
+
+const STORAGE_KEY = "written-numbers:converter";
+const MAX_AUTO_DIGITS = 1000;
+const INITIAL_BUFFER = 256;
+
+const ERROR_NAMES = {
+	"-1": "BufferTooSmall",
+	"-2": "NotANumber",
+	"-3": "UnimplementedLanguage",
+	"-4": "BadOptions",
+	"-5": "OutputTooLong",
+};
+
+const els = {
+	input: document.querySelector("#number-input"),
+	result: document.querySelector("#result"),
+	meta: document.querySelector("#result-meta"),
+	warning: document.querySelector("#length-warning"),
+	warningText: document.querySelector("#length-warning-text"),
+	convertAnyway: document.querySelector("#convert-anyway"),
+	ordinal: document.querySelector("#opt-ordinal"),
+	hundredAnd: document.querySelector("#opt-hundred-and"),
+	commas: document.querySelector("#opt-commas"),
+	minDigits: document.querySelector("#min-digits"),
+	maxDigits: document.querySelector("#max-digits"),
+	random: document.querySelector("#random-number"),
+	clear: document.querySelector("#clear"),
+	copy: document.querySelector("#copy-result"),
+};
+
+const state = {
+	number: "1234",
+	ordinal: false,
+	hundredAnd: false,
+	commas: false,
+	// The last input the user approved despite its length.
+	confirmedLongInput: null,
+	generation: 0,
+	words: "",
+};
+
+function readStored() {
+	try {
+		const raw = localStorage.getItem(STORAGE_KEY);
+		return raw ? JSON.parse(raw) : {};
+	} catch {
+		return {};
+	}
+}
+
+function persist() {
+	try {
+		localStorage.setItem(
+			STORAGE_KEY,
+			JSON.stringify({
+				number: state.number,
+				ordinal: state.ordinal,
+				hundredAnd: state.hundredAnd,
+				commas: state.commas,
+				minDigits: els.minDigits.value,
+				maxDigits: els.maxDigits.value,
+			}),
+		);
+	} catch {
+		// Storage can be disabled; the converter still works.
+	}
+}
+
+// The query string wins over localStorage so a shared link reproduces it.
+function loadState() {
+	const stored = readStored();
+	state.number =
+		typeof stored.number === "string" ? stored.number : state.number;
+	state.ordinal = stored.ordinal === true;
+	state.hundredAnd = stored.hundredAnd === true;
+	state.commas = stored.commas === true;
+
+	const params = new URLSearchParams(location.search);
+	if (params.has("number")) {
+		state.number = params.get("number") ?? "";
+		state.ordinal = params.get("ordinal") === "1";
+		state.hundredAnd = params.get("and") === "1";
+		state.commas = params.get("commas") === "1";
+	}
+}
+
+function syncUrl() {
+	const params = new URLSearchParams();
+	params.set("number", state.number);
+	params.set("and", state.hundredAnd ? "1" : "0");
+	params.set("commas", state.commas ? "1" : "0");
+	params.set("ordinal", state.ordinal ? "1" : "0");
+	try {
+		history.replaceState(null, "", `${location.pathname}?${params}`);
+	} catch {
+		// replaceState is unavailable on some origins (for example file://).
+	}
+}
+
+function syncControls() {
+	els.input.value = state.number;
+	els.ordinal.checked = state.ordinal;
+	els.hundredAnd.checked = state.hundredAnd;
+	els.commas.checked = state.commas;
+}
+
+function digitCount(text) {
+	return (text.match(/\d/g) ?? []).length;
+}
+
+function setResult(text, stateName) {
+	els.result.textContent = text;
+	els.result.dataset.state = stateName;
+}
+
+function setMeta(text) {
+	els.meta.textContent = text;
+}
+
+function formatDuration(ms) {
+	if (ms < 0.001) return "<1 µs";
+	return ms < 1 ? `${(ms * 1000).toFixed(0)} µs` : `${ms.toFixed(2)} ms`;
+}
+
+function convert() {
+	const generation = ++state.generation;
+	const number = state.number;
+	const digits = digitCount(number);
+
+	if (digits > MAX_AUTO_DIGITS && state.confirmedLongInput !== number) {
+		showLengthWarning(digits);
+		setResult(
+			"This number is long enough that converting it automatically is paused.",
+			"empty",
+		);
+		setMeta(`${digits.toLocaleString()} digits`);
+		state.words = "";
+		return;
+	}
+
+	hideLengthWarning();
+	setResult("Converting…", "loading");
+	setMeta(digits ? `${digits.toLocaleString()} digits` : "");
+
+	// Yield one frame so the loading state paints before the wasm call.
+	requestAnimationFrame(() => {
+		if (generation !== state.generation) return;
+
+		const header = new Uint8Array([
+			state.hundredAnd ? 1 : 0,
+			state.commas ? 1 : 0,
+			state.ordinal ? 1 : 0,
+			0, // Language::English
+		]);
+
+		let out = new Uint8Array(INITIAL_BUFFER);
+		let written;
+		const start = performance.now();
+		for (;;) {
+			written = to_words_into(number, header, out);
+			// -1 is BufferTooSmall: grow and retry.
+			if (written !== -1 || out.length > 1 << 26) break;
+			out = new Uint8Array(out.length * 2);
+		}
+		const elapsed = performance.now() - start;
+
+		if (generation !== state.generation) return;
+
+		if (written >= 0) {
+			state.words = new TextDecoder().decode(out.subarray(0, written));
+			setResult(state.words, "ok");
+			setMeta(
+				`${digits.toLocaleString()} digits · ${formatDuration(elapsed)} · ${written.toLocaleString()} bytes`,
+			);
+			return;
+		}
+
+		state.words = "";
+		setResult(messageFor(written), "error");
+		setMeta(
+			`${digits.toLocaleString()} digits · ${ERROR_NAMES[written] ?? written}`,
+		);
+	});
+}
+
+function messageFor(code) {
+	switch (code) {
+		case -2:
+			return "Not a number. Enter digits, an optional minus sign and at most one decimal point.";
+		case -3:
+			return "That language is not implemented. Only English is available.";
+		case -4:
+			return "The options header was rejected. This page always sends four bytes, so this is a bug.";
+		case -5:
+			return "The result is longer than the wasm binding can report.";
+		default:
+			return `Conversion failed with code ${code}.`;
+	}
+}
+
+function showLengthWarning(digits) {
+	els.warning.hidden = false;
+	els.warningText.textContent = `This input has ${digits.toLocaleString()} digits. Converting it can take a while and freeze the tab.`;
+}
+
+function hideLengthWarning() {
+	els.warning.hidden = true;
+}
+
+function onNumberInput() {
+	state.number = els.input.value;
+	state.confirmedLongInput = null;
+	persist();
+	syncUrl();
+	convert();
+}
+
+function onToggle() {
+	state.ordinal = els.ordinal.checked;
+	state.hundredAnd = els.hundredAnd.checked;
+	state.commas = els.commas.checked;
+	persist();
+	syncUrl();
+	convert();
+}
+
+function randomDigits(min, max) {
+	min = Math.max(1, Math.trunc(min) || 1);
+	// The inputs are user typed; cap them so a stray extra zero cannot hang
+	// the page before the length warning gets a chance to appear.
+	max = Math.min(100000, Math.max(min, Math.trunc(max) || min));
+	const length = min + Math.floor(Math.random() * (max - min + 1));
+	let result = String(1 + Math.floor(Math.random() * 9));
+	for (let i = 1; i < length; i++) {
+		result += String(Math.floor(Math.random() * 10));
+	}
+	return result;
+}
+
+function randomize() {
+	state.number = randomDigits(
+		Number(els.minDigits.value),
+		Number(els.maxDigits.value),
+	);
+	state.confirmedLongInput = null;
+	els.input.value = state.number;
+	persist();
+	syncUrl();
+	convert();
+}
+
+async function copyResult() {
+	if (!state.words) return;
+	try {
+		if (navigator.clipboard && window.isSecureContext) {
+			await navigator.clipboard.writeText(state.words);
+		} else {
+			const area = document.createElement("textarea");
+			area.value = state.words;
+			area.setAttribute("readonly", "");
+			area.style.position = "fixed";
+			area.style.opacity = "0";
+			document.body.append(area);
+			area.select();
+			document.execCommand("copy");
+			area.remove();
+		}
+		els.copy.textContent = "Copied";
+	} catch {
+		els.copy.textContent = "Copy failed";
+	}
+	setTimeout(() => {
+		els.copy.textContent = "Copy result";
+	}, 1200);
+}
+
+function clear() {
+	state.number = "";
+	state.confirmedLongInput = null;
+	els.input.value = "";
+	els.input.focus();
+	persist();
+	syncUrl();
+	convert();
+}
+
+function wire() {
+	els.input.addEventListener("input", onNumberInput);
+	for (const toggle of [els.ordinal, els.hundredAnd, els.commas]) {
+		toggle.addEventListener("change", onToggle);
+	}
+	els.random.addEventListener("click", randomize);
+	els.clear.addEventListener("click", clear);
+	els.copy.addEventListener("click", copyResult);
+	els.convertAnyway.addEventListener("click", () => {
+		state.confirmedLongInput = state.number;
+		convert();
+	});
+	for (const digits of [els.minDigits, els.maxDigits]) {
+		digits.addEventListener("change", persist);
+	}
+}
+
+async function main() {
+	loadState();
+	const stored = readStored();
+	if (stored.minDigits) els.minDigits.value = stored.minDigits;
+	if (stored.maxDigits) els.maxDigits.value = stored.maxDigits;
+	syncControls();
+	syncUrl();
+	wire();
+
+	try {
+		await init();
+	} catch (error) {
+		setResult(
+			"The wasm module could not be loaded. Serve this site over http instead of opening the file directly.",
+			"error",
+		);
+		console.error(error);
+		return;
+	}
+
+	convert();
+}
+
+main();
