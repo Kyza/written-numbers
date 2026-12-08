@@ -133,12 +133,14 @@ The return value is the number of bytes written, or a negative error code:
 | `-2` | the number is invalid |
 | `-3` | the language is unimplemented |
 | `-4` | `options` is not exactly a header |
+| `-5` | the words are longer than an `i32` can report |
 
 The TypeScript wrapper adds `toWordsInto({ number, options, languageOptions,
 buffer })`. It encodes the header from the same processed language options as
 `toWords`, doubles the buffer and retries on `-1`, and decodes the result with
 `TextDecoder`. It returns `"NotANumber"` or `"UnimplementedLanguage"` for
-`-2` and `-3`, and throws for `-4`, which the wrapper cannot produce.
+`-2` and `-3`, and throws for `-4`, which the wrapper cannot produce, and
+for `-5`, which it can reach only after growing the buffer past 2 GiB.
 
 Unlike `toWords`, the binding checks the language before it parses the number,
 so an unknown language with an invalid number returns

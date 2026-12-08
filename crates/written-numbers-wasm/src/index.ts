@@ -75,6 +75,10 @@ function errorName(code: number): string {
 			return "NotANumber";
 		case -3:
 			return "UnimplementedLanguage";
+		case -5:
+			throw new Error(
+				"toWordsInto wrote more bytes than an i32 can report",
+			);
 		default:
 			throw new Error(`toWordsInto failed with ${code}`);
 	}

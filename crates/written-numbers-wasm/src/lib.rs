@@ -32,6 +32,8 @@ const NOT_A_NUMBER: i32 = -2;
 const UNIMPLEMENTED_LANGUAGE: i32 = -3;
 /// `to_words_into` was not given exactly an [`OptionsHeader`].
 const BAD_OPTIONS: i32 = -4;
+/// `to_words_into` wrote more bytes than an `i32` can report.
+const OUTPUT_TOO_LONG: i32 = -5;
 
 #[derive(Deserialize)]
 struct ToWordsOptions {
@@ -85,7 +87,8 @@ pub fn to_words(
 ///
 /// `options` must be exactly a four-byte [`OptionsHeader`]. Returns `-1` when
 /// `out` is too small, `-2` for an invalid number, `-3` for an unimplemented
-/// language and `-4` when `options` is not a header.
+/// language, `-4` when `options` is not a header and `-5` when the words are
+/// longer than an `i32` can report.
 #[wasm_bindgen]
 pub fn to_words_into(number: &str, options: &[u8], out: &mut [u8]) -> i32 {
 	let Ok(header) = OptionsHeader::read_from_bytes(options) else {
@@ -106,7 +109,9 @@ pub fn to_words_into(number: &str, options: &[u8], out: &mut [u8]) -> i32 {
 
 	let mut writer = SliceWriter::new(out);
 	match write_words(number, &options, &mut writer) {
-		Ok(()) => writer.written().len() as i32,
+		Ok(()) => {
+			i32::try_from(writer.written().len()).unwrap_or(OUTPUT_TOO_LONG)
+		}
 		Err(ToWordsError::BufferTooSmall) => BUFFER_TOO_SMALL,
 		Err(ToWordsError::NotANumber) => NOT_A_NUMBER,
 		Err(ToWordsError::UnimplementedLanguage) => UNIMPLEMENTED_LANGUAGE,

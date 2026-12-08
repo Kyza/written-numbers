@@ -22,7 +22,7 @@ input.addEventListener("input", () => {
 	output.textContent = toWords({
 		number: input.value,
 		options: {
-			language: "la",
+			language: "en",
 		},
 		languageOptions: {
 			// hundredAnd: true,
