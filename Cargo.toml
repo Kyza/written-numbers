@@ -1,6 +1,18 @@
 [workspace]
-members = ["./written-numbers-lib", "./written-numbers-wasm"]
-resolver = "2"
+members = ["./crates/written-numbers", "./crates/written-numbers-wasm"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"
 
 [profile.release]
 lto = "fat"

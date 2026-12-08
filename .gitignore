@@ -3,3 +3,6 @@ target
 number*.txt
 pkg
 dist
+.scratch/
+.hermes/
+.worktrees/

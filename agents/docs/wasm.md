@@ -2,7 +2,7 @@
 
 ## Layout
 
-`written-numbers-wasm/` is the npm package and the only std crate.
+`crates/written-numbers-wasm/` is the npm package and the only std crate.
 
 - `src/lib.rs`: the `wasm-bindgen` bridge.
 - `src/index.ts`: the TypeScript wrapper. It is the package entry point.
@@ -17,7 +17,7 @@
 From the workspace root:
 
 ```sh
-wasm-pack build written-numbers-wasm --target web --out-dir ./dist/wasm
+wasm-pack build crates/written-numbers-wasm --target web --out-dir ./dist/wasm
 ```
 
 From the package directory, `pnpm run build` runs the Rust build

@@ -8,16 +8,16 @@ returns `UnimplementedLanguage`.
 
 | Stage | Owner today | What happens |
 | --- | --- | --- |
-| Input validation | `written-numbers-lib/src/lib.rs` | `IS_NUMBER_REGEX` accepts an optional `-`, then digits, `.digits`, `digits.` or `digits.digits`. Anything else is `ToWordsError::NotANumber`. |
-| Normalization | `written-numbers-lib/src/lib.rs` | Leading zeros and the sign are stripped, `.5` becomes `0.5`, an empty body becomes `0`, the sign is put back, and trailing decimal zeros (and a trailing `.`) are removed. |
-| 3-digit chunks | `written-numbers-lib/src/util.rs` | `chunk_number` walks the string right to left, reverses each group and pads the most significant group to three digits. |
-| English words | `written-numbers-lib/src/english.rs` | `hundreds_word`, `thousands_word` and `illions_word` name each chunk; `illion_name` builds the illion stem from Latin roots. |
-| Ordinals | `written-numbers-lib/src/english.rs` | `to_ordinal` rewrites the last word of the finished string. |
-| Joining | `written-numbers-lib/src/english.rs` | Chunks are joined with a space or `, `, prefixed with `negative` when needed, and decimals are appended after `point`. |
+| Input validation | `crates/written-numbers/src/lib.rs` | `IS_NUMBER_REGEX` accepts an optional `-`, then digits, `.digits`, `digits.` or `digits.digits`. Anything else is `ToWordsError::NotANumber`. |
+| Normalization | `crates/written-numbers/src/lib.rs` | Leading zeros and the sign are stripped, `.5` becomes `0.5`, an empty body becomes `0`, the sign is put back, and trailing decimal zeros (and a trailing `.`) are removed. |
+| 3-digit chunks | `crates/written-numbers/src/util.rs` | `chunk_number` walks the string right to left, reverses each group and pads the most significant group to three digits. |
+| English words | `crates/written-numbers/src/english.rs` | `hundreds_word`, `thousands_word` and `illions_word` name each chunk; `illion_name` builds the illion stem from Latin roots. |
+| Ordinals | `crates/written-numbers/src/english.rs` | `to_ordinal` rewrites the last word of the finished string. |
+| Joining | `crates/written-numbers/src/english.rs` | Chunks are joined with a space or `, `, prefixed with `negative` when needed, and decimals are appended after `point`. |
 
 ## Public types
 
-All of these live in `written-numbers-lib/src/lib.rs`.
+All of these live in `crates/written-numbers/src/lib.rs`.
 
 - `ToWordsOptions { language: String }` selects the language.
 - `LanguageOptions` is a `HashMap<String, String>` of per-call switches:
@@ -53,7 +53,7 @@ enum rather than `LanguagesMap`. See [no-std.md](no-std.md).
 
 ## Wasm
 
-`written-numbers-wasm/src/lib.rs` is the only std crate. It converts
+`crates/written-numbers-wasm/src/lib.rs` is the only std crate. It converts
 `JsValue` options with `serde-wasm-bindgen` and calls the core entry point.
-`written-numbers-wasm/src/index.ts` is the TypeScript wrapper. See
+`crates/written-numbers-wasm/src/index.ts` is the TypeScript wrapper. See
 [wasm.md](wasm.md).

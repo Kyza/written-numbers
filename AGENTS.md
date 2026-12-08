@@ -4,13 +4,13 @@
 
 written-numbers is a two-crate Rust workspace:
 
-- `written-numbers` (in `written-numbers-lib/`): the core number-to-words
+- `written-numbers` (in `crates/written-numbers/`): the core number-to-words
   library. It validates and normalizes a number string, dispatches on language
   through a `LanguagesMap` (`HashMap<String, fn(&str, &LanguageOptions) ->
   ToWordsReturn>`), and returns the words as a `String` from `to_words`. The
   English and Latin vocabulary, illion naming and ordinals live in `english`
   and `latin`, with shared helpers in `util`.
-- `written-numbers-wasm` (in `written-numbers-wasm/`): the `wasm-bindgen`
+- `written-numbers-wasm` (in `crates/written-numbers-wasm/`): the `wasm-bindgen`
   bridge behind the npm package. It exposes `to_words(number, options,
   language_options)` to JS, and the TypeScript wrapper in `src/index.ts` keeps
   the `toWords({ number, options, languageOptions })` API.
@@ -49,7 +49,7 @@ The English output of 0.1.3 is the oracle for the rewrite. Do not change it
 silently.
 
 - Every difference from the frozen fixture must appear in
-  `written-numbers-lib/tests/fixtures/known-differences.tsv` with the legacy
+  `crates/written-numbers/tests/fixtures/known-differences.tsv` with the legacy
   text, the new text and a reason, reviewed by the user.
 - A known difference that stops differing is also a failure: the list may not
   rot.
@@ -149,10 +149,10 @@ time.
 ## Testing
 
 - Unit tests inline; parity and integration tests in `tests/`.
-- `written-numbers-lib/tests/fixtures/legacy.tsv` is the frozen oracle:
+- `crates/written-numbers/tests/fixtures/legacy.tsv` is the frozen oracle:
   `number \t flags \t result`. Treat it as an artifact, not scratch. Its
   README records the command, line count and SHA-256.
-- `written-numbers-lib/tests/fixtures/known-differences.tsv` is the reviewed
+- `crates/written-numbers/tests/fixtures/known-differences.tsv` is the reviewed
   allow-list.
 - A zero-allocation test uses a counting allocator and asserts the core path
   allocates zero times.
@@ -168,7 +168,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build -p written-numbers --target wasm32-unknown-unknown
 cargo build -p written-numbers-wasm --target wasm32-unknown-unknown
-wasm-pack build written-numbers-wasm --target web --out-dir ./dist/wasm
+wasm-pack build crates/written-numbers-wasm --target web --out-dir ./dist/wasm
 ```
 
 - A warning fails the gate. Do not add `#[allow]` to get past one; fix the lint

@@ -2,7 +2,7 @@
 
 ## Current state
 
-The legacy core in `written-numbers-lib/` is a std crate. It uses `String`,
+The legacy core in `crates/written-numbers/` is a std crate. It uses `String`,
 `Vec`, `HashMap`, `format!`, regex and other dependencies. The contract below
 is the target of the rewrite; the fixture in `tests/fixtures/legacy.tsv` pins
 its English output.
