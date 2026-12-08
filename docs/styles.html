@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="en" data-style="mocha" data-style-lab>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Written Numbers · Style lab</title>
+		<meta
+			name="description"
+			content="Compare ten looks for the Written Numbers site and open the full site in the style you like."
+		/>
+		<meta name="color-scheme" content="dark light" />
+		<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+		<link rel="stylesheet" href="./assets/site.css" />
+		<link rel="stylesheet" href="./assets/themes.css" />
+	</head>
+	<body>
+		<a class="skip-link" href="#main">Skip to content</a>
+
+		<header class="site-header">
+			<div class="container">
+				<a class="brand" href="./index.html">
+					<span class="brand-mark" aria-hidden="true">wn</span>
+					Written Numbers
+				</a>
+				<nav class="site-nav" aria-label="Main">
+					<a href="./index.html">Converter</a>
+					<a href="./docs.html">Docs</a>
+					<a href="./benchmarks.html">Benchmarks</a>
+					<a
+						class="nav-github"
+						href="https://github.com/Kyza/written-numbers"
+						rel="noopener"
+						>GitHub</a
+					>
+					<button
+						class="btn btn-ghost"
+						type="button"
+						data-theme-toggle
+						aria-label="Change colour theme"
+					>
+						Auto theme
+					</button>
+				</nav>
+			</div>
+		</header>
+
+		<main id="main" class="container">
+			<section class="hero">
+				<h1>Ten looks, one site.</h1>
+				<p class="lead">
+					Every card is the same small interface under a different token
+					set. Compare them here, then open the full site in the one you
+					like.
+				</p>
+			</section>
+
+			<section class="section" aria-labelledby="styles-title">
+				<h2 id="styles-title">Styles</h2>
+				<div class="style-grid">
+					<article class="style-card" data-style="mocha">
+						<div>
+							<h2 id="style-mocha">Mocha</h2>
+							<p class="style-tagline">
+								Catppuccin dark, soft, friendly
+							</p>
+						</div>
+						<div class="style-preview">
+							<div class="style-preview-brand">
+								<span class="brand-mark" aria-hidden="true">wn</span>
+								<span>Written Numbers</span>
+							</div>
+							<p class="style-preview-headline">
+								Every number, in words.
+							</p>
+							<p class="style-preview-lead">
+								Type a number and read it back as English.
+							</p>
+							<input
+								class="input style-preview-input"
+								type="text"
+								value="1234"
+								readonly
+								tabindex="-1"
+								aria-label="Example number"
+							/>
+							<div
+								class="result style-preview-result"
+								data-state="ok"
+							>
+								one thousand two hundred thirty-four
+							</div>
+							<div class="badge-row">
+								<span class="badge"><strong>no_std</strong> core</span>
+								<span class="badge">0 dependencies</span>
+							</div>
+							<div class="style-preview-actions">
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Ordinal
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Hundred And
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Commas
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-copy-preview
+								>
+									Copy
+								</button>
+							</div>
+						</div>
+						<div class="style-card-actions">
+							<a href="./index.html?style=mocha"
+								>Open the full site in this style</a
+							>
+							<button
+								class="btn btn-primary"
+								type="button"
+								data-use-style="mocha"
+							>
+								Use this style
+							</button>
+						</div>
+					</article>
+
+					<article class="style-card" data-style="latte">
+						<div>
+							<h2 id="style-latte">Latte</h2>
+							<p class="style-tagline">Catppuccin light, warm</p>
+						</div>
+						<div class="style-preview">
+							<div class="style-preview-brand">
+								<span class="brand-mark" aria-hidden="true">wn</span>
+								<span>Written Numbers</span>
+							</div>
+							<p class="style-preview-headline">
+								Every number, in words.
+							</p>
+							<p class="style-preview-lead">
+								Type a number and read it back as English.
+							</p>
+							<input
+								class="input style-preview-input"
+								type="text"
+								value="1234"
+								readonly
+								tabindex="-1"
+								aria-label="Example number"
+							/>
+							<div
+								class="result style-preview-result"
+								data-state="ok"
+							>
+								one thousand two hundred thirty-four
+							</div>
+							<div class="badge-row">
+								<span class="badge"><strong>no_std</strong> core</span>
+								<span class="badge">0 dependencies</span>
+							</div>
+							<div class="style-preview-actions">
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Ordinal
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Hundred And
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Commas
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-copy-preview
+								>
+									Copy
+								</button>
+							</div>
+						</div>
+						<div class="style-card-actions">
+							<a href="./index.html?style=latte"
+								>Open the full site in this style</a
+							>
+							<button
+								class="btn btn-primary"
+								type="button"
+								data-use-style="latte"
+							>
+								Use this style
+							</button>
+						</div>
+					</article>
+
+					<article class="style-card" data-style="terminal">
+						<div>
+							<h2 id="style-terminal">Terminal</h2>
+							<p class="style-tagline">
+								Phosphor green on black, mono
+							</p>
+						</div>
+						<div class="style-preview">
+							<div class="style-preview-brand">
+								<span class="brand-mark" aria-hidden="true">wn</span>
+								<span>Written Numbers</span>
+							</div>
+							<p class="style-preview-headline">
+								Every number, in words.
+							</p>
+							<p class="style-preview-lead">
+								Type a number and read it back as English.
+							</p>
+							<input
+								class="input style-preview-input"
+								type="text"
+								value="1234"
+								readonly
+								tabindex="-1"
+								aria-label="Example number"
+							/>
+							<div
+								class="result style-preview-result"
+								data-state="ok"
+							>
+								one thousand two hundred thirty-four
+							</div>
+							<div class="badge-row">
+								<span class="badge"><strong>no_std</strong> core</span>
+								<span class="badge">0 dependencies</span>
+							</div>
+							<div class="style-preview-actions">
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Ordinal
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Hundred And
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Commas
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-copy-preview
+								>
+									Copy
+								</button>
+							</div>
+						</div>
+						<div class="style-card-actions">
+							<a href="./index.html?style=terminal"
+								>Open the full site in this style</a
+							>
+							<button
+								class="btn btn-primary"
+								type="button"
+								data-use-style="terminal"
+							>
+								Use this style
+							</button>
+						</div>
+					</article>
+
+					<article class="style-card" data-style="paper">
+						<div>
+							<h2 id="style-paper">Paper</h2>
+							<p class="style-tagline">Cream paper, ink, bookish</p>
+						</div>
+						<div class="style-preview">
+							<div class="style-preview-brand">
+								<span class="brand-mark" aria-hidden="true">wn</span>
+								<span>Written Numbers</span>
+							</div>
+							<p class="style-preview-headline">
+								Every number, in words.
+							</p>
+							<p class="style-preview-lead">
+								Type a number and read it back as English.
+							</p>
+							<input
+								class="input style-preview-input"
+								type="text"
+								value="1234"
+								readonly
+								tabindex="-1"
+								aria-label="Example number"
+							/>
+							<div
+								class="result style-preview-result"
+								data-state="ok"
+							>
+								one thousand two hundred thirty-four
+							</div>
+							<div class="badge-row">
+								<span class="badge"><strong>no_std</strong> core</span>
+								<span class="badge">0 dependencies</span>
+							</div>
+							<div class="style-preview-actions">
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Ordinal
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Hundred And
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Commas
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-copy-preview
+								>
+									Copy
+								</button>
+							</div>
+						</div>
+						<div class="style-card-actions">
+							<a href="./index.html?style=paper"
+								>Open the full site in this style</a
+							>
+							<button
+								class="btn btn-primary"
+								type="button"
+								data-use-style="paper"
+							>
+								Use this style
+							</button>
+						</div>
+					</article>
+
+					<article class="style-card" data-style="brutalist">
+						<div>
+							<h2 id="style-brutalist">Brutalist</h2>
+							<p class="style-tagline">
+								White, black, hard yellow, thick borders
+							</p>
+						</div>
+						<div class="style-preview">
+							<div class="style-preview-brand">
+								<span class="brand-mark" aria-hidden="true">wn</span>
+								<span>Written Numbers</span>
+							</div>
+							<p class="style-preview-headline">
+								Every number, in words.
+							</p>
+							<p class="style-preview-lead">
+								Type a number and read it back as English.
+							</p>
+							<input
+								class="input style-preview-input"
+								type="text"
+								value="1234"
+								readonly
+								tabindex="-1"
+								aria-label="Example number"
+							/>
+							<div
+								class="result style-preview-result"
+								data-state="ok"
+							>
+								one thousand two hundred thirty-four
+							</div>
+							<div class="badge-row">
+								<span class="badge"><strong>no_std</strong> core</span>
+								<span class="badge">0 dependencies</span>
+							</div>
+							<div class="style-preview-actions">
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Ordinal
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Hundred And
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Commas
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-copy-preview
+								>
+									Copy
+								</button>
+							</div>
+						</div>
+						<div class="style-card-actions">
+							<a href="./index.html?style=brutalist"
+								>Open the full site in this style</a
+							>
+							<button
+								class="btn btn-primary"
+								type="button"
+								data-use-style="brutalist"
+							>
+								Use this style
+							</button>
+						</div>
+					</article>
+
+					<article class="style-card" data-style="glass">
+						<div>
+							<h2 id="style-glass">Glass</h2>
+							<p class="style-tagline">
+								Deep indigo, frosted cards, glow
+							</p>
+						</div>
+						<div class="style-preview">
+							<div class="style-preview-brand">
+								<span class="brand-mark" aria-hidden="true">wn</span>
+								<span>Written Numbers</span>
+							</div>
+							<p class="style-preview-headline">
+								Every number, in words.
+							</p>
+							<p class="style-preview-lead">
+								Type a number and read it back as English.
+							</p>
+							<input
+								class="input style-preview-input"
+								type="text"
+								value="1234"
+								readonly
+								tabindex="-1"
+								aria-label="Example number"
+							/>
+							<div
+								class="result style-preview-result"
+								data-state="ok"
+							>
+								one thousand two hundred thirty-four
+							</div>
+							<div class="badge-row">
+								<span class="badge"><strong>no_std</strong> core</span>
+								<span class="badge">0 dependencies</span>
+							</div>
+							<div class="style-preview-actions">
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Ordinal
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Hundred And
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Commas
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-copy-preview
+								>
+									Copy
+								</button>
+							</div>
+						</div>
+						<div class="style-card-actions">
+							<a href="./index.html?style=glass"
+								>Open the full site in this style</a
+							>
+							<button
+								class="btn btn-primary"
+								type="button"
+								data-use-style="glass"
+							>
+								Use this style
+							</button>
+						</div>
+					</article>
+
+					<article class="style-card" data-style="blueprint">
+						<div>
+							<h2 id="style-blueprint">Blueprint</h2>
+							<p class="style-tagline">
+								Navy drafting table, cyan lines
+							</p>
+						</div>
+						<div class="style-preview">
+							<div class="style-preview-brand">
+								<span class="brand-mark" aria-hidden="true">wn</span>
+								<span>Written Numbers</span>
+							</div>
+							<p class="style-preview-headline">
+								Every number, in words.
+							</p>
+							<p class="style-preview-lead">
+								Type a number and read it back as English.
+							</p>
+							<input
+								class="input style-preview-input"
+								type="text"
+								value="1234"
+								readonly
+								tabindex="-1"
+								aria-label="Example number"
+							/>
+							<div
+								class="result style-preview-result"
+								data-state="ok"
+							>
+								one thousand two hundred thirty-four
+							</div>
+							<div class="badge-row">
+								<span class="badge"><strong>no_std</strong> core</span>
+								<span class="badge">0 dependencies</span>
+							</div>
+							<div class="style-preview-actions">
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Ordinal
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Hundred And
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Commas
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-copy-preview
+								>
+									Copy
+								</button>
+							</div>
+						</div>
+						<div class="style-card-actions">
+							<a href="./index.html?style=blueprint"
+								>Open the full site in this style</a
+							>
+							<button
+								class="btn btn-primary"
+								type="button"
+								data-use-style="blueprint"
+							>
+								Use this style
+							</button>
+						</div>
+					</article>
+
+					<article class="style-card" data-style="neon">
+						<div>
+							<h2 id="style-neon">Neon</h2>
+							<p class="style-tagline">
+								Black-purple, hot pink and cyan glow
+							</p>
+						</div>
+						<div class="style-preview">
+							<div class="style-preview-brand">
+								<span class="brand-mark" aria-hidden="true">wn</span>
+								<span>Written Numbers</span>
+							</div>
+							<p class="style-preview-headline">
+								Every number, in words.
+							</p>
+							<p class="style-preview-lead">
+								Type a number and read it back as English.
+							</p>
+							<input
+								class="input style-preview-input"
+								type="text"
+								value="1234"
+								readonly
+								tabindex="-1"
+								aria-label="Example number"
+							/>
+							<div
+								class="result style-preview-result"
+								data-state="ok"
+							>
+								one thousand two hundred thirty-four
+							</div>
+							<div class="badge-row">
+								<span class="badge"><strong>no_std</strong> core</span>
+								<span class="badge">0 dependencies</span>
+							</div>
+							<div class="style-preview-actions">
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Ordinal
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Hundred And
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Commas
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-copy-preview
+								>
+									Copy
+								</button>
+							</div>
+						</div>
+						<div class="style-card-actions">
+							<a href="./index.html?style=neon"
+								>Open the full site in this style</a
+							>
+							<button
+								class="btn btn-primary"
+								type="button"
+								data-use-style="neon"
+							>
+								Use this style
+							</button>
+						</div>
+					</article>
+
+					<article class="style-card" data-style="swiss">
+						<div>
+							<h2 id="style-swiss">Swiss</h2>
+							<p class="style-tagline">
+								White, black, one red, huge type
+							</p>
+						</div>
+						<div class="style-preview">
+							<div class="style-preview-brand">
+								<span class="brand-mark" aria-hidden="true">wn</span>
+								<span>Written Numbers</span>
+							</div>
+							<p class="style-preview-headline">
+								Every number, in words.
+							</p>
+							<p class="style-preview-lead">
+								Type a number and read it back as English.
+							</p>
+							<input
+								class="input style-preview-input"
+								type="text"
+								value="1234"
+								readonly
+								tabindex="-1"
+								aria-label="Example number"
+							/>
+							<div
+								class="result style-preview-result"
+								data-state="ok"
+							>
+								one thousand two hundred thirty-four
+							</div>
+							<div class="badge-row">
+								<span class="badge"><strong>no_std</strong> core</span>
+								<span class="badge">0 dependencies</span>
+							</div>
+							<div class="style-preview-actions">
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Ordinal
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Hundred And
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Commas
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-copy-preview
+								>
+									Copy
+								</button>
+							</div>
+						</div>
+						<div class="style-card-actions">
+							<a href="./index.html?style=swiss"
+								>Open the full site in this style</a
+							>
+							<button
+								class="btn btn-primary"
+								type="button"
+								data-use-style="swiss"
+							>
+								Use this style
+							</button>
+						</div>
+					</article>
+
+					<article class="style-card" data-style="rustacean">
+						<div>
+							<h2 id="style-rustacean">Rustacean</h2>
+							<p class="style-tagline">
+								Charcoal, rust orange, cream
+							</p>
+						</div>
+						<div class="style-preview">
+							<div class="style-preview-brand">
+								<span class="brand-mark" aria-hidden="true">wn</span>
+								<span>Written Numbers</span>
+							</div>
+							<p class="style-preview-headline">
+								Every number, in words.
+							</p>
+							<p class="style-preview-lead">
+								Type a number and read it back as English.
+							</p>
+							<input
+								class="input style-preview-input"
+								type="text"
+								value="1234"
+								readonly
+								tabindex="-1"
+								aria-label="Example number"
+							/>
+							<div
+								class="result style-preview-result"
+								data-state="ok"
+							>
+								one thousand two hundred thirty-four
+							</div>
+							<div class="badge-row">
+								<span class="badge"><strong>no_std</strong> core</span>
+								<span class="badge">0 dependencies</span>
+							</div>
+							<div class="style-preview-actions">
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Ordinal
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Hundred And
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-preview-option
+									aria-pressed="false"
+								>
+									Commas
+								</button>
+								<button
+									class="btn"
+									type="button"
+									data-copy-preview
+								>
+									Copy
+								</button>
+							</div>
+						</div>
+						<div class="style-card-actions">
+							<a href="./index.html?style=rustacean"
+								>Open the full site in this style</a
+							>
+							<button
+								class="btn btn-primary"
+								type="button"
+								data-use-style="rustacean"
+							>
+								Use this style
+							</button>
+						</div>
+					</article>
+				</div>
+			</section>
+		</main>
+
+		<footer class="site-footer">
+			<div class="container">
+				<span>
+					Written Numbers · <a href="https://github.com/Kyza/written-numbers/blob/trunk/LICENSE">MIT licensed</a>
+				</span>
+				<span>Rust crate 0.2.0 · npm package 2.0.0</span>
+			</div>
+		</footer>
+
+		<script type="module" src="./assets/site.js"></script>
+	</body>
+</html>

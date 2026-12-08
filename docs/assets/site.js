@@ -5,6 +5,20 @@
 
 const THEME_KEY = "written-numbers:theme";
 const THEMES = ["auto", "dark", "light"];
+const STYLE_KEY = "written-numbers:style";
+const STYLES = [
+	"mocha",
+	"latte",
+	"terminal",
+	"paper",
+	"brutalist",
+	"glass",
+	"blueprint",
+	"neon",
+	"swiss",
+	"rustacean",
+];
+const DEFAULT_STYLE = "mocha";
 
 function storedTheme() {
 	try {
@@ -17,6 +31,13 @@ function storedTheme() {
 
 function applyTheme(theme) {
 	const root = document.documentElement;
+	// A chosen theme replaces a style variant; the two are alternate looks.
+	root.removeAttribute("data-style");
+	try {
+		localStorage.removeItem(STYLE_KEY);
+	} catch {
+		// Storage can be disabled; the theme still applies for this page.
+	}
 	if (theme === "auto") {
 		root.removeAttribute("data-theme");
 	} else {
@@ -27,6 +48,58 @@ function applyTheme(theme) {
 	} catch {
 		// Storage can be disabled; the theme still applies for this page.
 	}
+}
+
+function validStyle(value) {
+	return STYLES.includes(value) ? value : null;
+}
+
+function storedStyle() {
+	try {
+		return validStyle(localStorage.getItem(STYLE_KEY));
+	} catch {
+		return null;
+	}
+}
+
+// Applies a style to <html>. The implicit Mocha default needs no attribute.
+function applyStyle(style, { persist = true, explicit = true } = {}) {
+	const root = document.documentElement;
+	if (style === DEFAULT_STYLE && !explicit) {
+		root.removeAttribute("data-style");
+	} else {
+		root.dataset.style = style;
+	}
+	if (explicit) {
+		// A chosen style owns light/dark, so it replaces the auto theme.
+		root.removeAttribute("data-theme");
+		try {
+			localStorage.removeItem(THEME_KEY);
+		} catch {
+			// Storage can be disabled; the style still applies for this page.
+		}
+	}
+	if (persist) {
+		try {
+			localStorage.setItem(STYLE_KEY, style);
+		} catch {
+			// Storage can be disabled; the style still applies for this page.
+		}
+	}
+}
+
+function initStyle() {
+	// The lab pins Mocha so every preview is compared against the default.
+	if (document.documentElement.hasAttribute("data-style-lab")) return;
+	const fromQuery = validStyle(
+		new URLSearchParams(location.search).get("style"),
+	);
+	const stored = storedStyle();
+	const style = fromQuery ?? stored ?? DEFAULT_STYLE;
+	applyStyle(style, {
+		persist: Boolean(fromQuery),
+		explicit: Boolean(fromQuery || stored),
+	});
 }
 
 function initTheme() {
@@ -43,6 +116,14 @@ function initTheme() {
 	}
 }
 
+async function copyText(text) {
+	if (navigator.clipboard && window.isSecureContext) {
+		await navigator.clipboard.writeText(text);
+		return;
+	}
+	fallbackCopy(text);
+}
+
 function initCodeCopy() {
 	for (const block of document.querySelectorAll(".code-block")) {
 		const code = block.querySelector("pre code");
@@ -50,13 +131,8 @@ function initCodeCopy() {
 		if (!code || !button) continue;
 
 		button.addEventListener("click", async () => {
-			const text = code.textContent;
 			try {
-				if (navigator.clipboard && window.isSecureContext) {
-					await navigator.clipboard.writeText(text);
-				} else {
-					fallbackCopy(text);
-				}
+				await copyText(code.textContent);
 				flash(button, "Copied");
 			} catch {
 				flash(button, "Copy failed");
@@ -116,6 +192,48 @@ function initTocHighlight() {
 	for (const target of targets) observer.observe(target);
 }
 
+// Toggles the visual state of the example option buttons in the style lab.
+function initPreviewOptions() {
+	for (const button of document.querySelectorAll("[data-preview-option]")) {
+		button.addEventListener("click", () => {
+			const pressed = button.getAttribute("aria-pressed") === "true";
+			button.setAttribute("aria-pressed", String(!pressed));
+		});
+	}
+}
+
+function initPreviewCopy() {
+	for (const button of document.querySelectorAll("[data-copy-preview]")) {
+		button.addEventListener("click", async () => {
+			const result = button
+				.closest(".style-card")
+				?.querySelector(".style-preview-result");
+			if (!result) return;
+			try {
+				await copyText(result.textContent.trim());
+				flash(button, "Copied");
+			} catch {
+				flash(button, "Copy failed");
+			}
+		});
+	}
+}
+
+function initStyleChooser() {
+	for (const button of document.querySelectorAll("[data-use-style]")) {
+		button.addEventListener("click", () => {
+			const style = validStyle(button.dataset.useStyle);
+			if (!style) return;
+			applyStyle(style);
+			location.href = "./index.html";
+		});
+	}
+}
+
+initStyle();
 initTheme();
 initCodeCopy();
 initTocHighlight();
+initPreviewOptions();
+initPreviewCopy();
+initStyleChooser();
