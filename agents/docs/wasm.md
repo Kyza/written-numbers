@@ -23,6 +23,20 @@ wasm-pack build crates/written-numbers-wasm --target web --out-dir ./dist/wasm
 From the package directory, `pnpm run build` runs the Rust build
 (`build:rs`) and `tsc` (`build:ts`). `pnpm run dev` serves the demo.
 
+## Size
+
+`wasm-pack` builds the release binary with `wasm-opt` enabled. The artifact is
+`dist/wasm/written_numbers_wasm_bg.wasm`.
+
+| Build | Bytes |
+| --- | --- |
+| npm `written-numbers@1.0.12` | 771,851 |
+| this workspace | 88,020 |
+
+The 1.0.12 figure is the wasm file in the published npm tarball; the current
+figure comes from the build command above. The current binary is 88.6%
+smaller than 1.0.12.
+
 ## JS API
 
 The public API is the wrapper in `src/index.ts`:
