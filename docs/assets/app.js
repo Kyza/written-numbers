@@ -4,10 +4,13 @@
 // error code.
 
 import init, { to_words_into } from "../wasm/written_numbers_wasm.js";
+import { evaluateExpression } from "./math.js";
 
 const STORAGE_KEY = "written-numbers:converter";
 const MAX_AUTO_DIGITS = 1000;
 const INITIAL_BUFFER = 256;
+// A plain decimal skips the evaluator and keeps the original conversion path.
+const PLAIN_NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
 
 const ERROR_NAMES = {
 	"-1": "BufferTooSmall",
@@ -20,6 +23,7 @@ const ERROR_NAMES = {
 const els = {
 	input: document.querySelector("#number-input"),
 	result: document.querySelector("#result"),
+	evaluated: document.querySelector("#evaluated"),
 	meta: document.querySelector("#result-meta"),
 	warning: document.querySelector("#length-warning"),
 	warningText: document.querySelector("#length-warning-text"),
@@ -128,12 +132,55 @@ function formatDuration(ms) {
 	return ms < 1 ? `${(ms * 1000).toFixed(0)} µs` : `${ms.toFixed(2)} ms`;
 }
 
+// The input is a math expression. A plain decimal keeps the old path; anything
+// else is evaluated first. This is the single call site the math runs behind,
+// so a future worker handoff only has to move this function.
+function evaluateInput(source) {
+	const text = source.trim();
+	if (text === "" || PLAIN_NUMBER.test(text)) {
+		return {
+			ok: true,
+			text: source,
+			digits: digitCount(source),
+			plain: true,
+		};
+	}
+	return evaluateExpression(source);
+}
+
+function previewDecimal(text) {
+	const limit = 120;
+	return text.length > limit ? `${text.slice(0, limit)}\u2026` : text;
+}
+
+function showEvaluated(text) {
+	els.evaluated.hidden = text === null;
+	els.evaluated.textContent = text === null ? "" : `= ${previewDecimal(text)}`;
+}
+
+function errorText(result) {
+	return `${result.error} at ${result.position}.`;
+}
+
 function convert() {
 	const generation = ++state.generation;
-	const number = state.number;
-	const digits = digitCount(number);
+	const expression = state.number;
+	const evaluated = evaluateInput(expression);
 
-	if (digits > MAX_AUTO_DIGITS && state.confirmedLongInput !== number) {
+	if (!evaluated.ok) {
+		hideLengthWarning();
+		showEvaluated(null);
+		state.words = "";
+		setResult(errorText(evaluated), "error");
+		setMeta("");
+		return;
+	}
+
+	const number = evaluated.text;
+	const digits = evaluated.digits;
+	showEvaluated(evaluated.plain ? null : number);
+
+	if (digits > MAX_AUTO_DIGITS && state.confirmedLongInput !== expression) {
 		showLengthWarning(digits);
 		setResult(
 			"This number is long enough that converting it automatically is paused.",

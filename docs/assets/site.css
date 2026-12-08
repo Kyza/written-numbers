@@ -669,6 +669,14 @@ textarea:hover {
 	overflow-wrap: anywhere;
 }
 
+.result-expression {
+	color: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 0.9rem;
+	margin-bottom: var(--space-2);
+	overflow-wrap: anywhere;
+}
+
 .result {
 	min-height: 8rem;
 	background: var(--surface);
