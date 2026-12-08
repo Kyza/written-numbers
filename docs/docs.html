@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Written Numbers · Documentation</title>
+		<meta
+			name="description"
+			content="API documentation for the written-numbers Rust crate and the written-numbers npm package: options, errors, input grammar, the wasm bridge and no_std usage."
+		/>
+		<meta name="color-scheme" content="dark light" />
+		<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+		<link rel="stylesheet" href="./assets/site.css" />
+		<script>
+			try {
+				const theme = localStorage.getItem("written-numbers:theme");
+				if (theme === "dark" || theme === "light") {
+					document.documentElement.dataset.theme = theme;
+				}
+			} catch {}
+		</script>
+	</head>
+	<body>
+		<a class="skip-link" href="#main">Skip to content</a>
+
+		<header class="site-header">
+			<div class="container">
+				<a class="brand" href="./index.html">
+					<span class="brand-mark" aria-hidden="true">wn</span>
+					Written Numbers
+				</a>
+				<nav class="site-nav" aria-label="Main">
+					<a href="./index.html">Converter</a>
+					<a href="./docs.html" aria-current="page">Docs</a>
+					<a href="./benchmarks.html">Benchmarks</a>
+					<a
+						class="nav-github"
+						href="https://github.com/Kyza/written-numbers"
+						rel="noopener"
+						>GitHub</a
+					>
+					<button
+						class="btn btn-ghost"
+						type="button"
+						data-theme-toggle
+						aria-label="Change colour theme"
+					>
+						Auto theme
+					</button>
+				</nav>
+			</div>
+		</header>
+
+		<main id="main" class="container">
+			<div class="docs-layout">
+				<aside class="docs-toc" aria-label="Table of contents">
+					<h2>On this page</h2>
+					<ol>
+						<li><a href="#overview">Overview</a></li>
+						<li><a href="#install">Install</a></li>
+						<li><a href="#quick-start">Quick start</a></li>
+						<li class="toc-sub"><a href="#write-into-a-string">Into a String</a></li>
+						<li class="toc-sub"><a href="#fixed-buffers">Fixed buffers</a></li>
+						<li><a href="#options">Options</a></li>
+						<li><a href="#languages">Languages</a></li>
+						<li><a href="#errors">Errors</a></li>
+						<li><a href="#input-grammar">Input grammar</a></li>
+						<li><a href="#wasm">JavaScript / WASM</a></li>
+						<li class="toc-sub"><a href="#to-words">to_words</a></li>
+						<li class="toc-sub"><a href="#to-words-into">to_words_into</a></li>
+						<li class="toc-sub"><a href="#error-codes">Error codes</a></li>
+						<li><a href="#no-std">no_std</a></li>
+						<li><a href="#links">Links</a></li>
+					</ol>
+				</aside>
+
+				<article class="docs-content prose">
+					<h1>Documentation</h1>
+					<p class="muted">
+						Rust crate <strong>0.2.0</strong> · npm package
+						<strong>2.0.0</strong>
+					</p>
+
+					<section id="overview">
+						<h2 class="anchor-heading">
+							<a class="anchor" href="#overview" aria-label="Link to Overview">#</a>
+							Overview
+						</h2>
+						<div class="badge-row">
+							<span class="badge"><strong>no_std</strong> core</span>
+							<span class="badge"><strong>0</strong> normal dependencies</span>
+							<span class="badge">streaming output</span>
+							<span class="badge">Rust + WASM</span>
+							<span class="badge">English only</span>
+						</div>
+						<p>
+							<code>written-numbers</code> turns a number into its
+							English words: <code>1337</code> becomes
+							<code>one thousand three hundred thirty-seven</code>.
+						</p>
+						<p>
+							The core crate validates the input, normalizes it, splits
+							it into three-digit groups and streams each word into a
+							caller-supplied <code>core::fmt::Write</code> sink. It never
+							builds an intermediate <code>String</code> or
+							<code>Vec</code>, so it works with or without an
+							allocator. A separate wasm crate wraps the core for
+							JavaScript.
+						</p>
+					</section>
+
+					<section id="install">
+						<h2 class="anchor-heading">
+							<a class="anchor" href="#install" aria-label="Link to Install">#</a>
+							Install
+						</h2>
+						<div class="code-block">
+							<span class="code-label">Shell</span>
+							<button class="btn btn-icon code-copy" type="button">Copy</button>
+							<pre><code>cargo add written-numbers</code></pre>
+						</div>
+						<div class="code-block">
+							<span class="code-label">Shell</span>
+							<button class="btn btn-icon code-copy" type="button">Copy</button>
+							<pre><code>pnpm add written-numbers</code></pre>
+						</div>
+						<p class="muted small">
+							The npm package ships the compiled wasm and the
+							TypeScript wrappers. The Rust crate is the
+							<code>no_std</code> core.
+						</p>
+					</section>
+
+					<section id="quick-start">
+						<h2 class="anchor-heading">
+							<a class="anchor" href="#quick-start" aria-label="Link to Quick start">#</a>
+							Quick start
+						</h2>
+						<p>
+							The single entry point is
+							<code>write_words</code>:
+						</p>
+						<div class="code-block">
+							<span class="code-label">Rust signature</span>
+							<button class="btn btn-icon code-copy" type="button">Copy</button>
+							<pre><code>pub fn write_words(
+    number: &amp;str,
+    options: &amp;Options,
+    out: &amp;mut impl core::fmt::Write,
+) -&gt; Result&lt;(), ToWordsError&gt;</code></pre>
+						</div>
+
+						<h3 id="write-into-a-string" class="anchor-heading">
+							<a class="anchor" href="#write-into-a-string" aria-label="Link to Into a String">#</a>
+							Writing into a String
+						</h3>
+						<p>
+							<code>String</code> implements
+							<code>core::fmt::Write</code>, so it is the sink whenever
+							you can allocate:
+						</p>
+						<div class="code-block">
+							<span class="code-label">Rust</span>
+							<button class="btn btn-icon code-copy" type="button">Copy</button>
+							<pre><code>use written_numbers::{EnglishOptions, Options, ToWordsError, write_words};
+
+fn main() -&gt; Result&lt;(), ToWordsError&gt; {
+    let options = Options {
+        english: EnglishOptions {
+            ordinal: true,
+            ..EnglishOptions::default()
+        },
+        ..Options::default()
+    };
+
+    let mut words = String::new();
+    write_words("1234", &amp;options, &amp;mut words)?;
+
+    assert_eq!(words, "one thousand two hundred thirty-fourth");
+    println!("{words}");
+    Ok(())
+}</code></pre>
+						</div>
+
+						<h3 id="fixed-buffers" class="anchor-heading">
+							<a class="anchor" href="#fixed-buffers" aria-label="Link to Fixed buffers">#</a>
+							Fixed buffers
+						</h3>
+						<p>
+							Without an allocator, wrap a byte slice in
+							<code>writer::SliceWriter</code>. It writes UTF-8 into
+							the slice and reports how much it wrote:
+						</p>
+						<div class="code-block">
+							<span class="code-label">Rust</span>
+							<button class="btn btn-icon code-copy" type="button">Copy</button>
+							<pre><code>use written_numbers::{Options, ToWordsError, write_words, writer::SliceWriter};
+
+fn main() -&gt; Result&lt;(), ToWordsError&gt; {
+    let mut buffer = [0u8; 64];
+    let mut writer = SliceWriter::new(&amp;mut buffer);
+    write_words("1234", &amp;Options::default(), &amp;mut writer)?;
+
+    assert_eq!(writer.written(), "one thousand two hundred thirty-four");
+    Ok(())
+}</code></pre>
+						</div>
+						<p>
+							<code>SliceWriter</code> never writes a partial word. When
+							the next write does not fit it returns
+							<code>fmt::Error</code>, which <code>write_words</code>
+							maps to <code>ToWordsError::BufferTooSmall</code>; the
+							caller decides whether to grow the buffer or report the
+							truncation.
+						</p>
+					</section>
+
+					<section id="options">
+						<h2 class="anchor-heading">
+							<a class="anchor" href="#options" aria-label="Link to Options">#</a>
+							Options
+						</h2>
+						<div class="code-block">
+							<span class="code-label">Rust</span>
+							<button class="btn btn-icon code-copy" type="button">Copy</button>
+							<pre><code>pub struct Options {
+    pub language: Language,
+    pub english: EnglishOptions,
+}
+
+pub struct EnglishOptions {
+    pub hundred_and: bool, // false
+    pub commas: bool,      // false
+    pub ordinal: bool,     // false
+}</code></pre>
+						</div>
+						<p>
+							Every field defaults to <code>false</code> (and
+							<code>language</code> to <code>Language::English</code>),
+							so <code>Options::default()</code> gives plain cardinal
+							English.
+						</p>
+						<ul>
+							<li>
+								<strong>Ordinal</strong> writes the last word as an
+								ordinal: <code>21</code> becomes
+								<code>twenty-first</code>. Zero stays
+								<code>zero</code>, and for a decimal the whole part
+								becomes ordinal while the place keeps its own name.
+							</li>
+							<li>
+								<strong>Hundred And</strong> says
+								<code>and</code> between a hundreds group and its
+								remainder: <code>1234</code> becomes
+								<code>one thousand two hundred and thirty-four</code>.
+							</li>
+							<li>
+								<strong>Commas</strong> separates groups with
+								commas: <code>1234567</code> becomes
+								<code>one million, two hundred thirty-four thousand, five hundred sixty-seven</code>.
+							</li>
+						</ul>
+					</section>
+
+					<section id="languages">
+						<h2 class="anchor-heading">
+							<a class="anchor" href="#languages" aria-label="Link to Languages">#</a>
+							Languages
+						</h2>
+						<p>
+							<code>Language</code> is a closed enum with one variant,
+							<code>Language::English</code>. There is no plugin
+							registry: a new language is a new enum variant and its
+							implementation.
+						</p>
+						<div class="code-block">
+							<span class="code-label">Rust</span>
+							<button class="btn btn-icon code-copy" type="button">Copy</button>
+							<pre><code>use written_numbers::Language;
+
+assert_eq!(Language::from_code("en"), Some(Language::English));
+assert_eq!(Language::from_code("la"), None);</code></pre>
+						</div>
+						<p>
+							Any other code is unimplemented. Latin (<code>la</code>)
+							was removed in 0.2.0. The wasm entry points report
+							<code>UnimplementedLanguage</code> for an unknown code.
+						</p>
+					</section>
+
+					<section id="errors">
+						<h2 class="anchor-heading">
+							<a class="anchor" href="#errors" aria-label="Link to Errors">#</a>
+							Errors
+						</h2>
+						<p>
+							<code>ToWordsError</code> implements
+							<code>core::fmt::Display</code> and
+							<code>core::error::Error</code>:
+						</p>
+						<div class="table-wrap">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">Variant</th>
+										<th scope="col"><code>Display</code></th>
+										<th scope="col">When</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr>
+										<td><code>NotANumber</code></td>
+										<td><code>not a number</code></td>
+										<td>
+											The input does not match the accepted
+											grammar.
+										</td>
+									</tr>
+									<tr>
+										<td><code>UnimplementedLanguage</code></td>
+										<td><code>unimplemented language</code></td>
+										<td>
+											The requested language has no
+											implementation. With English only, the
+											core has no path that returns it today;
+											the wasm binding returns it for an unknown
+											language code.
+										</td>
+									</tr>
+									<tr>
+										<td><code>BufferTooSmall</code></td>
+										<td><code>buffer too small</code></td>
+										<td>
+											The sink rejected a write, for example a
+											<code>SliceWriter</code> whose slice is
+											full.
+										</td>
+									</tr>
+								</tbody>
+							</table>
+						</div>
+						<div class="code-block">
+							<span class="code-label">Rust</span>
+							<button class="btn btn-icon code-copy" type="button">Copy</button>
+							<pre><code>use written_numbers::{Options, ToWordsError, write_words};
+
+fn words(number: &amp;str) -&gt; Result&lt;String, ToWordsError&gt; {
+    let mut out = String::new();
+    write_words(number, &amp;Options::default(), &amp;mut out)?;
+    Ok(out)
+}
+
+assert!(words("abc").is_err());
+assert_eq!(words("42").unwrap(), "forty-two");</code></pre>
+						</div>
+					</section>
+
+					<section id="input-grammar">
+						<h2 class="anchor-heading">
+							<a class="anchor" href="#input-grammar" aria-label="Link to Input grammar">#</a>
+							Input grammar
+						</h2>
+						<p>
+							Input is a plain decimal string: an optional
+							<code>-</code>, ASCII digits and at most one
+							<code>.</code>. The accepted shape is
+							<code>-?((digits\.?)|(\.digits)|(digits\.digits))</code>.
+						</p>
+						<div class="table-wrap">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">Input</th>
+										<th scope="col">Result</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr><td><code>42</code></td><td><code>forty-two</code></td></tr>
+									<tr><td><code>-42</code></td><td><code>negative forty-two</code></td></tr>
+									<tr><td><code>00012</code></td><td><code>twelve</code> (leading zeros are stripped)</td></tr>
+									<tr><td><code>.5</code></td><td><code>zero point five tenth</code></td></tr>
+									<tr><td><code>5.</code></td><td><code>five</code> (an empty fraction is dropped)</td></tr>
+									<tr><td><code>1.50</code></td><td><code>one point five tenth</code> (trailing zeros are dropped)</td></tr>
+									<tr><td><code>-0</code></td><td><code>negative zero</code></td></tr>
+									<tr><td><code>-</code>, <code>""</code>, <code>1..2</code>, <code> 1</code>, <code>1e3</code>, <code>1_000</code></td><td><code>NotANumber</code></td></tr>
+								</tbody>
+							</table>
+						</div>
+						<p>
+							Only <code>-</code> is accepted as a sign: <code>+1</code>
+							is rejected. Whitespace, thousands separators, exponent
+							notation, underscores and non-ASCII digits are all
+							<code>NotANumber</code>.
+						</p>
+						<p>
+							A fraction is read digit by digit and its place is
+							named: <code>1.5</code> is
+							<code>one point five tenth</code>, and
+							<code>0.25</code> is
+							<code>zero point twenty-five hundredth</code>. Nothing is
+							rounded.
+						</p>
+					</section>
+
+					<section id="wasm">
+						<h2 class="anchor-heading">
+							<a class="anchor" href="#wasm" aria-label="Link to JavaScript and WASM">#</a>
+							JavaScript / WASM
+						</h2>
+						<p>
+							The <code>written-numbers</code> npm package exposes two
+							raw bindings from <code>written-numbers-wasm</code>, plus
+							the <code>toWords</code> and <code>toWordsInto</code>
+							wrappers.
+						</p>
+
+						<h3 id="to-words" class="anchor-heading">
+							<a class="anchor" href="#to-words" aria-label="Link to to_words">#</a>
+							<code>to_words</code>
+						</h3>
+						<div class="code-block">
+							<span class="code-label">TypeScript signature</span>
+							<button class="btn btn-icon code-copy" type="button">Copy</button>
+							<pre><code>to_words(number: string, options: any, language_options: any): any</code></pre>
+						</div>
+						<p>
+							<code>options</code> is an object with a
+							<code>language</code> code. <code>language_options</code>
+							is an object of flags; a flag is on only when its value is
+							exactly the string <code>"true"</code>. The binding
+							returns the words, or the error name
+							<code>"NotANumber"</code> / <code>"UnimplementedLanguage"</code>.
+						</p>
+
+						<h3 id="to-words-into" class="anchor-heading">
+							<a class="anchor" href="#to-words-into" aria-label="Link to to_words_into">#</a>
+							<code>to_words_into</code>
+						</h3>
+						<p>
+							The zero-copy entry point writes into a caller-provided
+							<code>Uint8Array</code> instead of allocating a string:
+						</p>
+						<div class="code-block">
+							<span class="code-label">TypeScript signature</span>
+							<button class="btn btn-icon code-copy" type="button">Copy</button>
+							<pre><code>to_words_into(number: string, options: Uint8Array, out: Uint8Array): number</code></pre>
+						</div>
+						<p>
+							<code>options</code> is exactly a four-byte header:
+						</p>
+						<div class="table-wrap">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">Byte</th>
+										<th scope="col">Field</th>
+										<th scope="col">Meaning</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr><td>0</td><td><code>hundred_and</code></td><td>On when non-zero</td></tr>
+									<tr><td>1</td><td><code>commas</code></td><td>On when non-zero</td></tr>
+									<tr><td>2</td><td><code>ordinal</code></td><td>On when non-zero</td></tr>
+									<tr><td>3</td><td><code>language</code></td><td><code>0</code> is English; anything else is unimplemented</td></tr>
+								</tbody>
+							</table>
+						</div>
+						<p>
+							It returns the number of bytes written, or a negative
+							error code. Unlike <code>to_words</code>, it checks the
+							language before it parses the number.
+						</p>
+						<div class="code-block">
+							<span class="code-label">JavaScript</span>
+							<button class="btn btn-icon code-copy" type="button">Copy</button>
+							<pre><code>import init, { to_words_into } from "./wasm/written_numbers_wasm.js";
+
+await init();
+
+// hundred_and, commas, ordinal, language (0 = English)
+const header = new Uint8Array([0, 0, 1, 0]);
+
+let out = new Uint8Array(256);
+for (;;) {
+    const written = to_words_into("1234", header, out);
+    if (written === -1) {
+        // BufferTooSmall: grow and retry.
+        out = new Uint8Array(out.length * 2);
+        continue;
+    }
+    if (written &lt; 0) throw new Error(`conversion failed: ${written}`);
+
+    const words = new TextDecoder().decode(out.subarray(0, written));
+    console.log(words); // "one thousand two hundred thirty-fourth"
+    break;
+}</code></pre>
+						</div>
+
+						<h3 id="error-codes" class="anchor-heading">
+							<a class="anchor" href="#error-codes" aria-label="Link to Error codes">#</a>
+							Error codes
+						</h3>
+						<div class="table-wrap">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">Code</th>
+										<th scope="col">Name</th>
+										<th scope="col">Meaning</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr><td class="num">-1</td><td><code>BufferTooSmall</code></td><td>The output buffer is too small; grow it and retry.</td></tr>
+									<tr><td class="num">-2</td><td><code>NotANumber</code></td><td>The number does not match the input grammar.</td></tr>
+									<tr><td class="num">-3</td><td><code>UnimplementedLanguage</code></td><td>The header's language byte is not <code>0</code>.</td></tr>
+									<tr><td class="num">-4</td><td><code>BadOptions</code></td><td><code>options</code> is not exactly four bytes.</td></tr>
+									<tr><td class="num">-5</td><td><code>OutputTooLong</code></td><td>The words are longer than an <code>i32</code> can report.</td></tr>
+								</tbody>
+							</table>
+						</div>
+					</section>
+
+					<section id="no-std">
+						<h2 class="anchor-heading">
+							<a class="anchor" href="#no-std" aria-label="Link to no_std">#</a>
+							no_std
+						</h2>
+						<p>
+							The core crate is <code>#![no_std]</code> and has no
+							dependencies. It does not allocate: words are streamed
+							into any <code>core::fmt::Write</code> sink, so the same
+							code runs on a host with an allocator, on a bare-metal
+							target, and in wasm.
+						</p>
+						<p>
+							The <code>written-numbers-wasm</code> crate is the only
+							<code>std</code> crate. It owns the wasm-bindgen bridge,
+							JavaScript value conversion and the buffer plumbing; the
+							core knows nothing about wasm or JS.
+						</p>
+					</section>
+
+					<section id="links">
+						<h2 class="anchor-heading">
+							<a class="anchor" href="#links" aria-label="Link to Links">#</a>
+							Links
+						</h2>
+						<ul class="link-list">
+							<li><a href="https://github.com/Kyza/written-numbers" rel="noopener">GitHub</a></li>
+							<li><a href="https://docs.rs/written-numbers" rel="noopener">docs.rs</a></li>
+							<li><a href="https://crates.io/crates/written-numbers" rel="noopener">crates.io</a></li>
+							<li><a href="https://www.npmjs.com/package/written-numbers" rel="noopener">npm</a></li>
+						</ul>
+						<p class="muted small">
+							This page documents written-numbers 0.2.0 (Rust) and
+							2.0.0 (npm).
+						</p>
+					</section>
+				</article>
+			</div>
+		</main>
+
+		<footer class="site-footer">
+			<div class="container">
+				<span>
+					Written Numbers · <a href="https://github.com/Kyza/written-numbers/blob/trunk/LICENSE">MIT licensed</a>
+				</span>
+				<span>Rust crate 0.2.0 · npm package 2.0.0</span>
+			</div>
+		</footer>
+
+		<script type="module" src="./assets/site.js"></script>
+	</body>
+</html>
