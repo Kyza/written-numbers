@@ -163,9 +163,10 @@ function pauseForLength(digits, expression) {
 }
 
 async function runConversion(generation, input, digits, showDecimal) {
-	// Yield one frame so the loading state paints before the wasm call or the
-	// worker handoff.
-	await new Promise((resolve) => requestAnimationFrame(resolve));
+	// Yield a task so the loading state paints before the wasm call or the
+	// worker handoff. A timer runs in hidden tabs, where requestAnimationFrame
+	// never fires.
+	await new Promise((resolve) => setTimeout(resolve, 0));
 	if (generation !== state.generation) return;
 
 	const result = await convertNumber(input, optionsHeader());
