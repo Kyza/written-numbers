@@ -84,6 +84,9 @@ fn main() {
 					args.language
 				);
 			}
+			ToWordsError::BufferTooSmall => {
+				println!("The output buffer was too small.");
+			}
 		},
 	}
 

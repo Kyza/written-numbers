@@ -147,6 +147,7 @@ fn words(number: &str, language: &str, options: &LanguageOptions) -> String {
 		Err(ToWordsError::UnimplementedLanguage) => {
 			"!UnimplementedLanguage".to_string()
 		}
+		Err(ToWordsError::BufferTooSmall) => "!BufferTooSmall".to_string(),
 	}
 }
 

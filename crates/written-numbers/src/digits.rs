@@ -274,10 +274,12 @@ mod tests {
 		let and = EnglishOptions {
 			hundred_and: true,
 			commas: false,
+			ordinal: false,
 		};
 		let commas = EnglishOptions {
 			hundred_and: false,
 			commas: true,
+			ordinal: false,
 		};
 
 		assert_eq!(number("105", and), "one hundred and five");
@@ -292,10 +294,12 @@ mod tests {
 		let plain = EnglishOptions {
 			hundred_and: false,
 			commas: false,
+			ordinal: false,
 		};
 		let and = EnglishOptions {
 			hundred_and: true,
 			commas: false,
+			ordinal: false,
 		};
 
 		assert_eq!(
@@ -321,6 +325,7 @@ mod tests {
 		let options = EnglishOptions {
 			hundred_and: false,
 			commas: false,
+			ordinal: false,
 		};
 
 		assert_eq!(
@@ -336,6 +341,7 @@ mod tests {
 		let options = EnglishOptions {
 			hundred_and: false,
 			commas: false,
+			ordinal: false,
 		};
 
 		assert_eq!(

@@ -5,6 +5,8 @@
 
 #![no_std]
 
+use core::fmt::{self, Write};
+
 // The legacy English and Latin modules still use std collections and regex.
 // They are gated behind `legacy` until the no_std rewrite replaces them.
 #[cfg(any(test, feature = "legacy"))]
@@ -64,6 +66,8 @@ pub struct EnglishOptions {
 	pub hundred_and: bool,
 	/// Whether to separate groups with commas.
 	pub commas: bool,
+	/// Whether to write the last word as an ordinal.
+	pub ordinal: bool,
 }
 
 /// A validated number split into its sign, whole digits and fraction digits.
@@ -143,6 +147,8 @@ pub enum ToWordsError {
 	NotANumber,
 	/// The requested language has no implementation.
 	UnimplementedLanguage,
+	/// The output sink cannot hold the words.
+	BufferTooSmall,
 }
 
 impl core::fmt::Display for ToWordsError {
@@ -152,11 +158,126 @@ impl core::fmt::Display for ToWordsError {
 			Self::UnimplementedLanguage => {
 				f.write_str("unimplemented language")
 			}
+			Self::BufferTooSmall => f.write_str("buffer too small"),
 		}
 	}
 }
 
 impl core::error::Error for ToWordsError {}
+
+/// Maps a sink failure to the only error the streaming path reports for it.
+fn buffer_too_small(_: fmt::Error) -> ToWordsError {
+	ToWordsError::BufferTooSmall
+}
+
+/// Writes the English words for `number` into `out`.
+///
+/// # Errors
+///
+/// Returns [`ToWordsError::NotANumber`] when `number` is not a number and
+/// [`ToWordsError::BufferTooSmall`] when `out` cannot hold the words.
+pub fn write_words(
+	number: &str,
+	options: &EnglishOptions,
+	out: &mut impl fmt::Write,
+) -> Result<(), ToWordsError> {
+	let normalized = normalize(number).ok_or(ToWordsError::NotANumber)?;
+
+	// Legacy converts a normalized zero before it looks at the ordinal
+	// option, so `0` with `ordinal` stays `zero` instead of `zeroth`.
+	if normalized.whole == "0" && normalized.fraction.is_empty() {
+		if normalized.negative {
+			out.write_str("negative ").map_err(buffer_too_small)?;
+		}
+		return out.write_str("zero").map_err(buffer_too_small);
+	}
+
+	if normalized.negative {
+		out.write_str("negative ").map_err(buffer_too_small)?;
+	}
+
+	if options.ordinal {
+		let mut ordinal = ordinal::OrdinalWriter::new(&mut *out);
+		write_whole(normalized.whole, options, &mut ordinal)?;
+		ordinal.finish().map_err(buffer_too_small)?;
+	} else {
+		write_whole(normalized.whole, options, out)?;
+	}
+
+	if !normalized.fraction.is_empty() {
+		out.write_str(" point ").map_err(buffer_too_small)?;
+
+		let fraction_options = EnglishOptions {
+			ordinal: false,
+			..*options
+		};
+		write_words(normalized.fraction, &fraction_options, out)?;
+
+		out.write_char(' ').map_err(buffer_too_small)?;
+		write_decimal_place(normalized.fraction.len(), out)
+			.map_err(buffer_too_small)?;
+	}
+
+	Ok(())
+}
+
+/// Writes the whole part of a number as English words.
+fn write_whole(
+	whole: &str,
+	options: &EnglishOptions,
+	out: &mut impl fmt::Write,
+) -> Result<(), ToWordsError> {
+	digits::write_groups(
+		whole,
+		options,
+		|illion, out| illion::write_illion_name(illion, out),
+		out,
+	)
+	.map_err(buffer_too_small)
+}
+
+/// Writes the ordinal name of the decimal place for `digits` fraction digits.
+///
+/// Legacy forms `10^digits`, converts it and strips a leading `one `, so the
+/// leading word is written already stripped here.
+fn write_decimal_place(
+	digits: usize,
+	out: &mut impl fmt::Write,
+) -> fmt::Result {
+	let group = digits / 3;
+	let mut ordinal = ordinal::OrdinalWriter::new(out);
+
+	match digits % 3 {
+		0 => write_scale(group, &mut ordinal)?,
+		1 => {
+			ordinal.write_str("ten")?;
+			if group > 0 {
+				ordinal.write_char(' ')?;
+				write_scale(group, &mut ordinal)?;
+			}
+		}
+		_ => {
+			ordinal.write_str("hundred")?;
+			if group > 0 {
+				ordinal.write_char(' ')?;
+				write_scale(group, &mut ordinal)?;
+			}
+		}
+	}
+
+	ordinal.finish()
+}
+
+/// Writes the scale word for a three-digit group index.
+///
+/// A group index of `1` is thousands; `2` and up are illions, where million
+/// is index `2`.
+fn write_scale(group: usize, out: &mut impl fmt::Write) -> fmt::Result {
+	match group {
+		1 => out.write_str("thousand"),
+		_ => illion::write_illion_name(group - 1, out),
+	}
+}
 
 #[cfg(feature = "legacy")]
 fn add_default_languages(languages: &mut LanguagesMap) {
@@ -199,7 +320,25 @@ pub fn to_words(
 
 #[cfg(test)]
 mod tests {
-	use super::{is_number, normalize};
+	use std::string::String;
+
+	use super::{EnglishOptions, is_number, normalize, write_words};
+
+	fn words(number: &str, options: EnglishOptions) -> String {
+		let mut out = String::new();
+		write_words(number, &options, &mut out).expect("a written number");
+		out
+	}
+
+	fn ordinal(number: &str) -> String {
+		words(
+			number,
+			EnglishOptions {
+				ordinal: true,
+				..EnglishOptions::default()
+			},
+		)
+	}
 
 	fn parts(number: &str) -> (bool, &str, &str) {
 		let normalized = normalize(number).expect("valid number");
@@ -247,5 +386,96 @@ mod tests {
 		for number in ["-", "", " 1", "1..2", "--1"] {
 			assert!(normalize(number).is_none(), "{number}");
 		}
+	}
+
+	#[test]
+	fn writes_whole_numbers() {
+		let plain = EnglishOptions::default();
+
+		assert_eq!(words("0", plain), "zero");
+		assert_eq!(words("-0", plain), "negative zero");
+		assert_eq!(
+			words("1234", plain),
+			"one thousand two hundred thirty-four"
+		);
+		assert_eq!(words("1000000", plain), "one million");
+	}
+
+	#[test]
+	fn writes_decimals_with_the_place_ordinal() {
+		let plain = EnglishOptions::default();
+
+		assert_eq!(words("1.5", plain), "one point five tenth");
+		assert_eq!(words("0.25", plain), "zero point twenty-five hundredth");
+		assert_eq!(words("1.005", plain), "one point five thousandth");
+		assert_eq!(
+			words("489.9094", plain),
+			"four hundred eighty-nine point nine thousand ninety-four ten thousandth"
+		);
+		assert_eq!(words("1.10", plain), "one point one tenth");
+		assert_eq!(words("1.", plain), "one");
+	}
+
+	#[test]
+	fn ordinals_change_only_the_final_word() {
+		assert_eq!(ordinal("1"), "first");
+		assert_eq!(ordinal("12"), "twelfth");
+		assert_eq!(ordinal("21"), "twenty-first");
+		assert_eq!(ordinal("100"), "one hundredth");
+		assert_eq!(ordinal("112"), "one hundred twelfth");
+		assert_eq!(ordinal("1000"), "one thousandth");
+		assert_eq!(ordinal("1.5"), "first point five tenth");
+	}
+
+	#[test]
+	fn keeps_the_legacy_zero_quirk() {
+		// Legacy returns before it applies the ordinal option to a zero.
+		assert_eq!(ordinal("0"), "zero");
+		assert_eq!(ordinal("-0"), "negative zero");
+		assert_eq!(ordinal("0.25"), "zeroth point twenty-five hundredth");
+	}
+
+	#[test]
+	fn matches_the_legacy_fixture_for_ordinals_and_decimals() {
+		let fixture = std::fs::read_to_string(concat!(
+			env!("CARGO_MANIFEST_DIR"),
+			"/tests/fixtures/legacy.tsv"
+		))
+		.expect("the legacy fixture is readable");
+
+		let mut checked = 0;
+		for line in fixture.lines() {
+			let mut columns = line.split('\t');
+			let (Some(number), Some(flags), Some(expected)) =
+				(columns.next(), columns.next(), columns.next())
+			else {
+				continue;
+			};
+			if !flags.starts_with("en") || number.starts_with("illion:") {
+				continue;
+			}
+			if expected.starts_with('!') {
+				continue;
+			}
+
+			let ordinal = flags.contains("+ord");
+			if !ordinal && !number.contains('.') {
+				continue;
+			}
+			// The legacy teens table misspells nineteen; the rewrite fixes it.
+			if expected.contains("nintee") {
+				continue;
+			}
+
+			let options = EnglishOptions {
+				hundred_and: flags.contains("+and"),
+				commas: flags.contains("+commas"),
+				ordinal,
+			};
+			assert_eq!(words(number, options), expected, "{number} {flags}");
+			checked += 1;
+		}
+
+		assert_eq!(checked, 12139, "every selected fixture row was checked");
 	}
 }
