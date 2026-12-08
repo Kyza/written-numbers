@@ -22,3 +22,16 @@ millisecond report to microseconds.
 
 `main` itself is also measured by hotpath (95.09 ms P50/P95 total); it is the
 sum of the cases above.
+
+## How to re-run
+
+From the workspace root, on the same machine if you want to compare numbers:
+
+```sh
+cargo run --release -p written-numbers --example bench_compare
+```
+
+The example is the only measurement path: each case warms up once, loops the
+public `to_words` entry point, and lets `hotpath` report the percentiles. Do
+not add `Instant` timing to the library. Absolute numbers depend on the
+machine, so compare runs from the same checkout and hardware.
