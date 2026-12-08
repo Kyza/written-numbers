@@ -4,6 +4,7 @@
 // the page and grows the same output buffer.
 
 import init from "../wasm/written_numbers_wasm.js";
+import { cacheKey, LruCache } from "./cache.js";
 import { evaluateExpression } from "./math.js";
 import {
 	convertWithWasm,
@@ -13,10 +14,25 @@ import {
 } from "./conversion.js";
 
 const ready = init();
+// Each realm has its own cache; this one serves the worker instance.
+const cache = new LruCache();
 
 self.addEventListener("message", async (event) => {
 	const { id, input, header } = event.data;
 	const started = performance.now();
+	const key = cacheKey(input, header);
+
+	const cached = cache.get(key);
+	if (cached) {
+		self.postMessage({
+			id,
+			ok: true,
+			...cached,
+			ms: performance.now() - started,
+			cache: "hit",
+		});
+		return;
+	}
 
 	try {
 		await ready;
@@ -57,6 +73,11 @@ self.addEventListener("message", async (event) => {
 			return;
 		}
 
+		cache.set(key, {
+			words: converted.words,
+			decimal: evaluated.text,
+			digits: evaluated.digits,
+		});
 		self.postMessage({
 			id,
 			ok: true,
@@ -64,6 +85,7 @@ self.addEventListener("message", async (event) => {
 			decimal: evaluated.text,
 			digits: evaluated.digits,
 			ms: performance.now() - started,
+			cache: "miss",
 		});
 	} catch (error) {
 		self.postMessage({

@@ -4,6 +4,7 @@
 // worker; a newer request cancels the old one so a runaway power can be
 // stopped by terminating the worker.
 
+import { cacheKey, LruCache } from "./cache.js";
 import {
 	convertWithWasm,
 	digitCount,
@@ -23,6 +24,7 @@ let nextRequestId = 1;
 let generation = 0;
 // Requests posted to the current worker, by id.
 const pending = new Map();
+const cache = new LruCache();
 
 // Whether any numeric literal in an expression is longer than the threshold.
 function hasLongLiteral(text) {
@@ -99,6 +101,19 @@ function requestWorker(activeWorker, input, header) {
 	});
 }
 
+// Caches a successful result and marks it as a miss for this request.
+function remember(key, result) {
+	if (result.ok) {
+		cache.set(key, {
+			words: result.words,
+			decimal: result.decimal,
+			digits: result.digits,
+		});
+	}
+	result.cache = "miss";
+	return result;
+}
+
 function convertOnMainThread(input, header) {
 	const started = performance.now();
 	const evaluated = evaluateInput(input);
@@ -148,10 +163,30 @@ export async function convert(input, header) {
 	const requestGeneration = ++generation;
 	cancelRunningWorker();
 
-	if (!shouldUseWorker(input)) return convertOnMainThread(input, header);
+	const key = cacheKey(input, header);
+	const cached = cache.get(key);
+	if (cached) {
+		return {
+			ok: true,
+			words: cached.words,
+			decimal: cached.decimal,
+			digits: cached.digits,
+			// The value does not record which path produced it; the input
+			// alone decides where a fresh conversion would run.
+			engine: shouldUseWorker(input) ? "worker" : "main",
+			ms: 0,
+			cache: "hit",
+		};
+	}
+
+	if (!shouldUseWorker(input)) {
+		return remember(key, convertOnMainThread(input, header));
+	}
 
 	const activeWorker = ensureWorker();
-	if (!activeWorker) return convertOnMainThread(input, header);
+	if (!activeWorker) {
+		return remember(key, convertOnMainThread(input, header));
+	}
 
 	let reply;
 	try {
@@ -160,7 +195,7 @@ export async function convert(input, header) {
 		if (requestGeneration !== generation) {
 			return { superseded: true, engine: "worker" };
 		}
-		return convertOnMainThread(input, header);
+		return remember(key, convertOnMainThread(input, header));
 	}
 
 	if (requestGeneration !== generation) {
@@ -173,14 +208,28 @@ export async function convert(input, header) {
 			position: reply.position,
 			name: reply.name,
 			engine: "worker",
+			cache: "miss",
 		};
 	}
-	return {
+
+	const result = {
 		ok: true,
 		words: reply.words,
 		decimal: reply.decimal,
 		digits: reply.digits,
 		engine: "worker",
 		ms: reply.ms,
+		cache: reply.cache === "hit" ? "hit" : "miss",
 	};
+	cache.set(key, {
+		words: result.words,
+		decimal: result.decimal,
+		digits: result.digits,
+	});
+	return result;
+}
+
+// Cache counters for the main-thread realm.
+export function cacheStats() {
+	return cache.stats();
 }

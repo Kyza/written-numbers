@@ -171,6 +171,8 @@ async function runConversion(generation, input, digits, showDecimal) {
 	const result = await convertNumber(input, optionsHeader());
 	if (generation !== state.generation) return;
 
+	els.result.dataset.cache = result.cache === "hit" ? "hit" : "miss";
+
 	if (!result.ok) {
 		state.words = "";
 		els.result.dataset.engine = result.engine;
