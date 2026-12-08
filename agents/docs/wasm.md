@@ -45,6 +45,59 @@ to_words(number: string, options: any, language_options: any): any
 It returns the word string or the serialized `ToWordsError` variant
 (`"NotANumber"` or `"UnimplementedLanguage"`). The wrapper re-exports it.
 
+## Compatibility table
+
+The observed behavior of `toWords`. "Throws" means the exception escapes
+the wrapper: either the Rust side traps on a failed deserialization or the
+wrapper throws before the call.
+
+| Case | Call | Result |
+| --- | --- | --- |
+| default language | `toWords({ number: "42" })` | `"forty-two"` |
+| null `options` | `toWords({ number: "42", options: null })` | `"forty-two"` |
+| `options` without `language` | `toWords({ number: "42", options: {} })` | throws `RuntimeError` |
+| non-string `language` | `toWords({ number: "42", options: { language: 5 } })` | throws `RuntimeError` |
+| unknown language | `toWords({ number: "42", options: { language: "xx" } })` | `"UnimplementedLanguage"` |
+| unknown language, invalid number | `toWords({ number: "abc", options: { language: "xx" } })` | `"NotANumber"` |
+| Latin | `toWords({ number: "42", options: { language: "la" } })` | `"UnimplementedLanguage"` |
+| `hundredAnd: true` | `toWords({ number: "1234", languageOptions: { hundredAnd: true } })` | `"one thousand two hundred and thirty-four"` |
+| `hundredAnd: "true"` | same | same as `true` |
+| `hundredAnd: 1` | same | `"one thousand two hundred thirty-four"` |
+| `hundredAnd: false` or `"TRUE"` | same | `"one thousand two hundred thirty-four"` |
+| `hundredAnd: null` | same | throws `TypeError` |
+| `commas: true` | `toWords({ number: "1234567", languageOptions: { commas: true } })` | `"one million, two hundred thirty-four thousand, five hundred sixty-seven"` |
+| `ordinal: true` | `toWords({ number: "21", languageOptions: { ordinal: true } })` | `"twenty-first"` |
+| `ordinal: "false"` | same | `"twenty-one"` |
+| `ordinal: 0` | same | `"twenty-one"` |
+| `ordinal` on zero | `toWords({ number: "0", languageOptions: { ordinal: true } })` | `"zero"` |
+| number as `number` | `toWords({ number: 42 })` | `"forty-two"` |
+| number as `bigint` | `toWords({ number: 42n })` | `"forty-two"` |
+| number as `string` | `toWords({ number: "42" })` | `"forty-two"` |
+| zero | `toWords({ number: 0 })` | `"zero"` |
+| negative zero | `toWords({ number: -0 })` | `"zero"` |
+| negative zero as string | `toWords({ number: "-0" })` | `"negative zero"` |
+| decimal | `toWords({ number: 1.5 })` | `"one point five tenth"` |
+| negative | `toWords({ number: "-42" })` | `"negative forty-two"` |
+| non-finite or exponent-form number | `toWords({ number: NaN })`, `Infinity`, `1e21` | `"NotANumber"` |
+| null or undefined number | `toWords({ number: null })` | `"NotANumber"` |
+| empty string | `toWords({ number: "" })` | `"NotANumber"` |
+| invalid input | `toWords({ number: "abc" })` | `"NotANumber"` |
+
+Notes:
+
+- `number ??= ""` only replaces `null` and `undefined`; `0` and `""` are
+  passed through. A `number` is formatted by JavaScript (`-0` becomes `"0"`,
+  `1e21` becomes `"1e+21"`), a `bigint` is exact, and both are then
+  stringified.
+- `languageOptions` keys are converted from camelCase to snake_case and the
+  values are stringified with `.toString()`. A flag is on only when the
+  resulting string is exactly `"true"`.
+- The number is validated before the language is looked up, so an invalid
+  number reports `"NotANumber"` even when the language is unknown.
+- English (`en`) is the only language the core implements. Latin (`la`) is a
+  valid language code in the published package but returns
+  `"UnimplementedLanguage"` here.
+
 ## Planned zero-copy entry point
 
 The rewrite adds a binding that reads the number from a caller-provided
