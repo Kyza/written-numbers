@@ -1,0 +1,105 @@
+/*
+ * Shared motion layer.
+ *
+ * Every transition is 200ms or shorter and one-shot. The whole block is
+ * skipped under prefers-reduced-motion, which leaves the static page intact.
+ */
+
+@media (prefers-reduced-motion: no-preference) {
+	.card,
+	.stat,
+	.style-card,
+	.link-list a {
+		transition:
+			transform 150ms ease,
+			box-shadow 150ms ease,
+			border-color 150ms ease;
+	}
+
+	.card:hover,
+	.stat:hover,
+	.style-card:hover {
+		transform: translateY(-2px);
+		box-shadow: var(--shadow);
+	}
+
+	.btn {
+		transition:
+			background-color 120ms ease,
+			border-color 120ms ease,
+			color 120ms ease,
+			transform 150ms ease,
+			box-shadow 150ms ease;
+	}
+
+	.btn:hover:not(:disabled) {
+		transform: translateY(-1px);
+		box-shadow: var(--shadow-sm);
+	}
+
+	.btn:active:not(:disabled) {
+		transform: scale(0.97);
+		transition-duration: 80ms;
+	}
+
+	.docs-toc a {
+		transition:
+			color 120ms ease,
+			background-color 120ms ease,
+			border-color 120ms ease;
+	}
+
+	.code-copy {
+		transition:
+			opacity 120ms ease,
+			transform 120ms ease;
+	}
+
+	.reveal {
+		opacity: 0;
+		transform: translateY(8px);
+		transition:
+			opacity 180ms ease,
+			transform 180ms ease;
+	}
+
+	.reveal.is-visible {
+		opacity: 1;
+		transform: none;
+	}
+
+	.data-bar::after {
+		width: 0;
+		transition: width 180ms ease;
+	}
+
+	.data-bar.is-grown::after {
+		width: var(--bar-width);
+	}
+
+	.bar-fill {
+		transition: width 180ms ease;
+	}
+
+	/* Colour fades on a theme or style switch; layouts move structure only. */
+	body {
+		transition:
+			background-color 120ms ease,
+			color 120ms ease;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.reveal {
+		opacity: 1;
+		transform: none;
+	}
+
+	.data-bar::after {
+		width: var(--bar-width);
+	}
+
+	.bar-fill {
+		transition: none;
+	}
+}

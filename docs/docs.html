@@ -12,6 +12,7 @@
 		<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
 		<link rel="stylesheet" href="./assets/site.css" />
 		<link rel="stylesheet" href="./assets/themes.css" />
+		<link rel="stylesheet" href="./assets/motion.css" />
 		<script>
 			try {
 				const theme = localStorage.getItem("written-numbers:theme");
@@ -53,6 +54,16 @@
 		</header>
 
 		<main id="main" class="container">
+			<div class="page-toolbar">
+				<label class="layout-control" for="docs-layout-select">
+					Layout
+					<select id="docs-layout-select" class="select" data-layout-select>
+						<option value="sidebar">Sidebar</option>
+						<option value="rail-top">Top rail</option>
+						<option value="rail-right">Right rail</option>
+					</select>
+				</label>
+			</div>
 			<div class="docs-layout">
 				<aside class="docs-toc" aria-label="Table of contents">
 					<h2>On this page</h2>
@@ -571,5 +582,6 @@ for (;;) {
 		</footer>
 
 		<script type="module" src="./assets/site.js"></script>
+		<script type="module" src="./assets/motion.js"></script>
 	</body>
 </html>

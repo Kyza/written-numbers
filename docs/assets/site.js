@@ -6,6 +6,7 @@
 const THEME_KEY = "written-numbers:theme";
 const THEMES = ["auto", "dark", "light"];
 const STYLE_KEY = "written-numbers:style";
+const LAYOUT_KEY = "written-numbers:layout";
 const STYLES = [
 	"mocha",
 	"latte",
@@ -192,6 +193,85 @@ function initTocHighlight() {
 	for (const target of targets) observer.observe(target);
 }
 
+// Applies the layout named by ?layout= or localStorage. The page's layout
+// picker lists what it accepts; the first option is the fallback.
+function initLayout() {
+	const select = document.querySelector("[data-layout-select]");
+	if (!select) return;
+
+	const layouts = [...select.options].map((option) => option.value);
+	const fallback = layouts[0];
+	const fromQuery = new URLSearchParams(location.search).get("layout");
+	let stored = null;
+	try {
+		stored = localStorage.getItem(LAYOUT_KEY);
+	} catch {
+		// Storage can be disabled; the query string still works.
+	}
+
+	let layout = fallback;
+	if (fromQuery !== null) {
+		layout = layouts.includes(fromQuery) ? fromQuery : fallback;
+	} else if (stored !== null && layouts.includes(stored)) {
+		layout = stored;
+	}
+
+	applyLayout(layout);
+	select.value = layout;
+	if (fromQuery !== null && layouts.includes(fromQuery)) {
+		try {
+			localStorage.setItem(LAYOUT_KEY, fromQuery);
+		} catch {
+			// Storage can be disabled; the layout still applies for this page.
+		}
+	}
+
+	select.addEventListener("change", () => {
+		const chosen = layouts.includes(select.value) ? select.value : fallback;
+		applyLayout(chosen);
+		try {
+			localStorage.setItem(LAYOUT_KEY, chosen);
+		} catch {
+			// Storage can be disabled; the layout still applies for this page.
+		}
+		const params = new URLSearchParams(location.search);
+		params.set("layout", chosen);
+		try {
+			history.replaceState(null, "", `${location.pathname}?${params}`);
+		} catch {
+			// replaceState is unavailable on some origins (for example file://).
+		}
+	});
+}
+
+function applyLayout(layout) {
+	document.documentElement.dataset.layout = layout;
+}
+
+// Turns the numbers already in a table into proportional bars. The width is
+// derived from the cell text, so the bar never disagrees with the figure.
+function initDataBars() {
+	for (const table of document.querySelectorAll("[data-bars]")) {
+		const cells = [...table.querySelectorAll("tbody tr td:last-child")];
+		const values = cells.map((cell) => Number.parseFloat(cell.textContent));
+		const max = Math.max(...values.filter(Number.isFinite));
+		if (!Number.isFinite(max) || max <= 0) continue;
+
+		cells.forEach((cell, index) => {
+			const value = values[index];
+			if (!Number.isFinite(value)) return;
+			const bar = document.createElement("span");
+			bar.className = "data-bar";
+			bar.setAttribute("aria-hidden", "true");
+			bar.style.setProperty(
+				"--bar-width",
+				`${Math.max(2, (value / max) * 100)}%`,
+			);
+			cell.append(bar);
+		});
+	}
+}
+
 // Toggles the visual state of the example option buttons in the style lab.
 function initPreviewOptions() {
 	for (const button of document.querySelectorAll("[data-preview-option]")) {
@@ -231,7 +311,9 @@ function initStyleChooser() {
 }
 
 initStyle();
+initLayout();
 initTheme();
+initDataBars();
 initCodeCopy();
 initTocHighlight();
 initPreviewOptions();

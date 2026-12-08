@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Written Numbers · Layout lab</title>
+		<meta
+			name="description"
+			content="Compare six layouts for the Written Numbers documentation and benchmark pages and open either page in the one you like."
+		/>
+		<meta name="color-scheme" content="dark light" />
+		<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+		<link rel="stylesheet" href="./assets/site.css" />
+		<link rel="stylesheet" href="./assets/themes.css" />
+		<link rel="stylesheet" href="./assets/motion.css" />
+		<script>
+			try {
+				const theme = localStorage.getItem("written-numbers:theme");
+				if (theme === "dark" || theme === "light") {
+					document.documentElement.dataset.theme = theme;
+				}
+			} catch {}
+		</script>
+	</head>
+	<body>
+		<a class="skip-link" href="#main">Skip to content</a>
+
+		<header class="site-header">
+			<div class="container">
+				<a class="brand" href="./index.html">
+					<span class="brand-mark" aria-hidden="true">wn</span>
+					Written Numbers
+				</a>
+				<nav class="site-nav" aria-label="Main">
+					<a href="./index.html">Converter</a>
+					<a href="./docs.html">Docs</a>
+					<a href="./benchmarks.html">Benchmarks</a>
+					<a
+						class="nav-github"
+						href="https://github.com/Kyza/written-numbers"
+						rel="noopener"
+						>GitHub</a
+					>
+					<button
+						class="btn btn-ghost"
+						type="button"
+						data-theme-toggle
+						aria-label="Change colour theme"
+					>
+						Auto theme
+					</button>
+				</nav>
+			</div>
+		</header>
+
+		<main id="main" class="container">
+			<section class="hero">
+				<h1>Six ways to read the same page.</h1>
+				<p class="lead">
+					The docs and benchmarks keep their content and tokens; only
+					the structure moves. Open a variant and switch it from the
+					Layout control at the top of the page.
+				</p>
+			</section>
+
+			<section class="section" aria-labelledby="docs-layouts-title">
+				<h2 id="docs-layouts-title">Documentation</h2>
+				<div class="card-grid">
+					<article class="card">
+						<h3>Sidebar</h3>
+						<p class="muted">
+							Sticky contents on the left, the article on the right.
+						</p>
+						<a href="./docs.html?layout=sidebar">Open Docs in sidebar</a>
+					</article>
+					<article class="card">
+						<h3>Top rail</h3>
+						<p class="muted">
+							A horizontal chip rail under the header, with a
+							full-width article.
+						</p>
+						<a href="./docs.html?layout=rail-top">Open Docs in rail-top</a>
+					</article>
+					<article class="card">
+						<h3>Right rail</h3>
+						<p class="muted">
+							Article first, sticky contents on the right with an
+							active marker.
+						</p>
+						<a href="./docs.html?layout=rail-right"
+							>Open Docs in rail-right</a
+						>
+					</article>
+				</div>
+			</section>
+
+			<section class="section" aria-labelledby="bench-layouts-title">
+				<h2 id="bench-layouts-title">Benchmarks</h2>
+				<div class="card-grid">
+					<article class="card">
+						<h3>Tables</h3>
+						<p class="muted">
+							Sections and tables in one readable column.
+						</p>
+						<a href="./benchmarks.html?layout=tables"
+							>Open Benchmarks in tables</a
+						>
+					</article>
+					<article class="card">
+						<h3>Dashboard</h3>
+						<p class="muted">
+							Section cards in a grid, with compact benchmark tiles
+							and data bars.
+						</p>
+						<a href="./benchmarks.html?layout=dashboard"
+							>Open Benchmarks in dashboard</a
+						>
+					</article>
+					<article class="card">
+						<h3>Split</h3>
+						<p class="muted">
+							Sticky summary column beside the detailed tables and
+							live benchmark.
+						</p>
+						<a href="./benchmarks.html?layout=split"
+							>Open Benchmarks in split</a
+						>
+					</article>
+				</div>
+			</section>
+		</main>
+
+		<footer class="site-footer">
+			<div class="container">
+				<span>
+					Written Numbers · <a href="https://github.com/Kyza/written-numbers/blob/trunk/LICENSE">MIT licensed</a>
+				</span>
+				<span>Rust crate 0.2.0 · npm package 2.0.0</span>
+			</div>
+		</footer>
+
+		<script type="module" src="./assets/site.js"></script>
+		<script type="module" src="./assets/motion.js"></script>
+	</body>
+</html>

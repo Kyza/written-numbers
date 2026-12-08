@@ -520,6 +520,28 @@ textarea:hover {
 	flex: 1;
 }
 
+.page-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--space-2);
+	margin-bottom: var(--space-3);
+}
+
+.layout-control {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.layout-control .select {
+	width: auto;
+	min-width: 9rem;
+	padding-block: var(--space-1);
+}
+
 /* ---- Cards ---- */
 .card {
 	background: var(--surface);
@@ -891,6 +913,74 @@ td code {
 	opacity: 1;
 }
 
+/* ---- Docs layout variants ---- */
+[data-layout="rail-top"] .docs-layout {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+[data-layout="rail-top"] .docs-toc {
+	position: sticky;
+	top: 3.75rem;
+	z-index: 10;
+	max-height: none;
+	overflow-x: auto;
+	overflow-y: hidden;
+	padding: var(--space-2);
+	scrollbar-width: thin;
+}
+
+[data-layout="rail-top"] .docs-toc h2 {
+	margin: 0 var(--space-2) var(--space-1);
+}
+
+[data-layout="rail-top"] .docs-toc ol {
+	display: flex;
+	gap: var(--space-1);
+	white-space: nowrap;
+}
+
+[data-layout="rail-top"] .docs-toc li {
+	flex: 0 0 auto;
+}
+
+[data-layout="rail-top"] .docs-toc a {
+	border: var(--border-width) solid transparent;
+	border-radius: var(--radius-pill);
+	padding: 0.25rem var(--space-3);
+}
+
+[data-layout="rail-top"] .docs-toc a:hover,
+[data-layout="rail-top"] .docs-toc a.active {
+	border-color: var(--border);
+}
+
+[data-layout="rail-top"] .docs-toc a.active {
+	color: var(--accent);
+	background: var(--surface-2);
+}
+
+[data-layout="rail-top"] .docs-toc .toc-sub a {
+	padding-left: var(--space-3);
+	font-size: 0.85rem;
+}
+
+[data-layout="rail-top"] .docs-content {
+	width: min(100%, 48rem);
+	margin-inline: auto;
+}
+
+[data-layout="rail-right"] .docs-layout {
+	grid-template-columns: minmax(0, 1fr) 15rem;
+}
+
+[data-layout="rail-right"] .docs-content {
+	order: 1;
+}
+
+[data-layout="rail-right"] .docs-toc {
+	order: 2;
+}
+
 /* ---- Benchmark runner ---- */
 .bench-status {
 	color: var(--muted);
@@ -922,6 +1012,239 @@ td code {
 	position: relative;
 	font-family: var(--font-mono);
 	font-size: 0.85rem;
+}
+
+.data-bar {
+	display: block;
+	height: 4px;
+	margin-top: var(--space-1);
+	border-radius: var(--radius-pill);
+	background: var(--surface-2);
+	overflow: hidden;
+}
+
+.data-bar::after {
+	content: "";
+	display: block;
+	width: var(--bar-width);
+	height: 100%;
+	border-radius: inherit;
+	background: var(--accent);
+}
+
+/* ---- Benchmark layout variants ---- */
+.bench-page {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.bench-summary,
+.bench-details {
+	display: contents;
+}
+
+.bench-summary,
+.bench-details,
+.bench-page .section {
+	min-width: 0;
+}
+
+#bench-hero {
+	order: 0;
+}
+
+#headline {
+	order: 1;
+}
+
+#cases {
+	order: 2;
+}
+
+#phases {
+	order: 3;
+}
+
+#rejected {
+	order: 4;
+}
+
+#browser {
+	order: 5;
+}
+
+#methodology {
+	order: 6;
+}
+
+[data-layout="dashboard"] .bench-page {
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	gap: var(--space-4);
+	align-items: start;
+}
+
+[data-layout="dashboard"] .bench-page > .hero {
+	grid-column: 1 / -1;
+}
+
+[data-layout="dashboard"] .bench-page .section {
+	grid-column: span 6;
+	margin: 0;
+	padding: var(--space-4);
+	background: var(--surface);
+	border: var(--border-width) solid var(--border);
+	border-radius: var(--radius);
+	box-shadow: var(--shadow-sm);
+}
+
+[data-layout="dashboard"] #headline,
+[data-layout="dashboard"] #cases,
+[data-layout="dashboard"] #browser,
+[data-layout="dashboard"] #methodology {
+	grid-column: 1 / -1;
+}
+
+[data-layout="dashboard"] #headline .card-grid {
+	grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+	gap: var(--space-2);
+}
+
+[data-layout="dashboard"] #headline .stat {
+	padding: var(--space-3);
+}
+
+[data-layout="dashboard"] #headline .stat-value {
+	font-size: 1.4rem;
+}
+
+[data-layout="dashboard"] .bench-compare-wrap {
+	border: 0;
+	background: transparent;
+	overflow: visible;
+}
+
+[data-layout="dashboard"] .bench-compare {
+	display: block;
+}
+
+[data-layout="dashboard"] .bench-compare caption {
+	display: block;
+	width: 100%;
+	padding: 0 0 var(--space-3);
+}
+
+[data-layout="dashboard"] .bench-compare thead {
+	display: none;
+}
+
+[data-layout="dashboard"] .bench-compare tbody {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+	gap: var(--space-3);
+}
+
+[data-layout="dashboard"] .bench-compare tr {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-areas:
+		"case speedup"
+		"input input"
+		"legacy new"
+		"iterations iterations";
+	gap: 2px var(--space-3);
+	padding: var(--space-3);
+	border: var(--border-width) solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--bg);
+}
+
+[data-layout="dashboard"] .bench-compare tbody tr:hover {
+	background: var(--bg);
+}
+
+[data-layout="dashboard"] .bench-compare td {
+	border: 0;
+	padding: 0;
+	text-align: left;
+	white-space: normal;
+	font-size: 0.85rem;
+}
+
+[data-layout="dashboard"] .bench-compare td:nth-child(1) {
+	grid-area: case;
+	font-weight: 600;
+}
+
+[data-layout="dashboard"] .bench-compare td:nth-child(2) {
+	grid-area: input;
+	color: var(--muted);
+	font-family: var(--font-mono);
+	font-size: 0.78rem;
+	overflow-wrap: anywhere;
+}
+
+[data-layout="dashboard"] .bench-compare td:nth-child(3) {
+	grid-area: iterations;
+	color: var(--muted);
+	font-size: 0.75rem;
+}
+
+[data-layout="dashboard"] .bench-compare td:nth-child(3)::before {
+	content: "iterations ";
+}
+
+[data-layout="dashboard"] .bench-compare td:nth-child(4) {
+	grid-area: legacy;
+}
+
+[data-layout="dashboard"] .bench-compare td:nth-child(5) {
+	grid-area: new;
+}
+
+[data-layout="dashboard"] .bench-compare td:nth-child(4)::before {
+	content: "0.1.3 ";
+	color: var(--muted);
+}
+
+[data-layout="dashboard"] .bench-compare td:nth-child(5)::before {
+	content: "0.2.0 ";
+	color: var(--muted);
+}
+
+[data-layout="dashboard"] .bench-compare td:nth-child(6) {
+	grid-area: speedup;
+	color: var(--accent);
+	font-weight: 700;
+	text-align: right;
+}
+
+[data-layout="split"] .bench-page {
+	grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
+	gap: var(--space-6);
+	align-items: start;
+}
+
+[data-layout="split"] .bench-page > .hero {
+	grid-column: 1 / -1;
+}
+
+[data-layout="split"] .bench-summary {
+	display: grid;
+	gap: var(--space-4);
+	position: sticky;
+	top: 5rem;
+	align-self: start;
+	max-height: calc(100vh - 6rem);
+	overflow-y: auto;
+}
+
+[data-layout="split"] .bench-details {
+	display: grid;
+	gap: var(--space-5);
+}
+
+[data-layout="split"] .bench-page .section {
+	margin: 0;
 }
 
 /* ---- Prose bits ---- */
@@ -1096,17 +1419,66 @@ td code {
 
 /* ---- Responsive ---- */
 @media (max-width: 860px) {
-	.docs-layout {
-		grid-template-columns: 1fr;
+	.docs-layout,
+	[data-layout="rail-top"] .docs-layout,
+	[data-layout="rail-right"] .docs-layout {
+		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.docs-toc {
+	.docs-toc,
+	[data-layout="rail-top"] .docs-toc,
+	[data-layout="rail-right"] .docs-toc {
 		position: static;
+		top: auto;
 		max-height: none;
+		overflow: visible;
+		padding: var(--space-4);
+	}
+
+	[data-layout="rail-top"] .docs-toc ol {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+		white-space: normal;
+	}
+
+	[data-layout="rail-top"] .docs-toc a {
+		border: 0;
+		border-left: 2px solid transparent;
+		border-radius: var(--radius-sm);
+		padding: 0.22rem var(--space-2);
+	}
+
+	[data-layout="rail-top"] .docs-content {
+		width: 100%;
+	}
+
+	[data-layout="rail-right"] .docs-content,
+	[data-layout="rail-right"] .docs-toc {
+		order: initial;
 	}
 
 	.docs-toc ol {
 		grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+	}
+
+	[data-layout="dashboard"] .bench-page,
+	[data-layout="split"] .bench-page {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	[data-layout="dashboard"] .bench-page .section,
+	[data-layout="dashboard"] .bench-page > .hero {
+		grid-column: 1 / -1;
+	}
+
+	[data-layout="split"] .bench-page > .hero {
+		grid-column: auto;
+	}
+
+	[data-layout="split"] .bench-summary {
+		position: static;
+		max-height: none;
+		overflow: visible;
 	}
 
 	.site-header .container {

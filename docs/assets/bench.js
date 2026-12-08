@@ -104,6 +104,7 @@ async function run() {
 	}
 
 	const slowest = Math.max(...rows.map((row) => row.median));
+	const fills = [];
 	for (const row of rows) {
 		const tr = document.createElement("tr");
 		const digits = (row.number.match(/\d/g) ?? []).length;
@@ -128,7 +129,8 @@ async function run() {
 		track.className = "bar-track";
 		const fill = document.createElement("div");
 		fill.className = "bar-fill";
-		fill.style.width = `${Math.max(2, (row.median / slowest) * 100)}%`;
+		fill.dataset.width = `${Math.max(2, (row.median / slowest) * 100)}%`;
+		fills.push(fill);
 		track.append(fill);
 		const label = document.createElement("span");
 		label.className = "label";
@@ -140,6 +142,11 @@ async function run() {
 	}
 
 	output.hidden = false;
+	// Grow the bars after they are on screen; reduced motion turns the
+	// transition off but still applies the final width.
+	requestAnimationFrame(() => {
+		for (const fill of fills) fill.style.width = fill.dataset.width;
+	});
 	status.textContent = `Done. ${SAMPLES} samples per case, median shown.`;
 	button.disabled = false;
 	button.textContent = "Run again";
