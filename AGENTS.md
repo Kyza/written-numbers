@@ -213,3 +213,9 @@ that measure put `#[hotpath::measure]` on the functions that do real work and
 - Skip one-line wrappers and field access.
 - Keep measurement out of the library path; a hand-rolled timer is only a
   cross-check and must say so when quoted.
+
+## Design exploration
+
+Ponytail governs implementation, not visual exploration: when exploring
+design, produce distinct directions without pruning for simplicity, and apply
+Ponytail only after a direction is chosen.
