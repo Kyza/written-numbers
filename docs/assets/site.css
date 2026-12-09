@@ -1107,6 +1107,7 @@ td code {
 
 [data-layout="dashboard"] #headline,
 [data-layout="dashboard"] #cases,
+[data-layout="dashboard"] #binary-sizes,
 [data-layout="dashboard"] #browser,
 [data-layout="dashboard"] #methodology {
 	grid-column: 1 / -1;
