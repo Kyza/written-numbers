@@ -1554,3 +1554,21 @@ td code {
 		color: #000;
 	}
 }
+
+/* Floating jump control for a long converter output. */
+.jump {
+	position: fixed;
+	right: var(--space-4);
+	bottom: var(--space-4);
+	z-index: 20;
+	display: grid;
+	gap: var(--space-1);
+}
+
+.jump[hidden] {
+	display: none;
+}
+
+.jump .btn {
+	box-shadow: var(--shadow);
+}
