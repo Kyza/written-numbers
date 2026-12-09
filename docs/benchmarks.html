@@ -6,7 +6,7 @@
 		<title>Written Numbers · Benchmarks</title>
 		<meta
 			name="description"
-			content="Performance of the written-numbers rewrite against 0.1.3, where the time goes, rejected optimizations, and a benchmark you can run in this browser."
+			content="Performance of the written-numbers rewrite against 0.1.3, where the time goes, binary sizes, rejected optimizations, and a benchmark you can run in this browser."
 		/>
 		<meta name="color-scheme" content="dark light" />
 		<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
@@ -66,8 +66,8 @@
 					<label class="layout-control" for="bench-layout-select">
 						Layout
 						<select id="bench-layout-select" class="select" data-layout-select>
-							<option value="tables">Tables</option>
 							<option value="dashboard">Dashboard</option>
+							<option value="tables">Tables</option>
 							<option value="split">Split</option>
 						</select>
 					</label>
@@ -79,14 +79,14 @@
 					<h2 id="headline-title">Headline</h2>
 					<div class="card-grid">
 						<div class="stat">
-							<div class="stat-value">20.2×</div>
+							<div class="stat-value" data-count>20.2×</div>
 							<div class="stat-label">faster overall</div>
 							<div class="stat-note">
 								95.09 ms → 4.71 ms for the full benchmark main.
 							</div>
 						</div>
 						<div class="stat">
-							<div class="stat-value">136,876</div>
+							<div class="stat-value" data-count>136,876</div>
 							<div class="stat-label">legacy parity rows</div>
 							<div class="stat-note">
 								The frozen 0.1.3 fixture is the oracle for every case.
@@ -270,6 +270,73 @@
 						<code>memcpy</code> in <code>String</code> and
 						<code>SliceWriter</code>, which the platform vectorizes where it
 						can. That is why the next section says no to more.
+					</p>
+					<p>
+						Size is the other half of the story: the release wasm package
+						is 88,030 B, down from 771,851 B in 1.0.12, and the core
+						library is 153,502 B. The full breakdown is in
+						<a href="#binary-sizes">Binary sizes</a>.
+					</p>
+				</section>
+
+				<section class="section" id="binary-sizes" aria-labelledby="sizes-title">
+					<h2 id="sizes-title">Binary sizes</h2>
+					<p>
+						Release artifacts from this checkout, in bytes. The rlib and
+						the CLI are native x86-64; the wasm is the web-target package
+						committed under <code>docs/wasm</code>.
+					</p>
+					<div class="table-wrap">
+						<table>
+							<caption>
+								Measured with <code>cargo build --release</code> and
+								<code>ls -l</code>.
+							</caption>
+							<thead>
+								<tr>
+									<th scope="col">Artifact</th>
+									<th scope="col">Target</th>
+									<th scope="col" class="num">Size</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<td>Core library <code>libwritten_numbers.rlib</code></td>
+									<td>native, release</td>
+									<td class="num">153,502 B (149.9 KiB)</td>
+								</tr>
+								<tr>
+									<td>CLI example</td>
+									<td>native, release</td>
+									<td class="num">909,368 B (888.1 KiB)</td>
+								</tr>
+								<tr>
+									<td>CLI example, stripped</td>
+									<td>native, release</td>
+									<td class="num">762,464 B (744.6 KiB)</td>
+								</tr>
+								<tr>
+									<td>WASM package <code>written_numbers_wasm_bg.wasm</code></td>
+									<td>wasm32-unknown-unknown</td>
+									<td class="num">88,030 B (86.0 KiB)</td>
+								</tr>
+								<tr>
+									<td>WASM JS glue</td>
+									<td>web target</td>
+									<td class="num">15,514 B (15.2 KiB)</td>
+								</tr>
+								<tr>
+									<td>WASM package, 1.0.12</td>
+									<td>wasm32-unknown-unknown</td>
+									<td class="num">771,851 B (753.8 KiB)</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+					<p class="note">
+						The 2.0.0 wasm is 88.6% smaller than 1.0.12. An rlib carries
+						Rust metadata as well as code; the stripped CLI binary is the
+						fairer runtime figure.
 					</p>
 				</section>
 

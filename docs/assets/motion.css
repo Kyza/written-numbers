@@ -1,8 +1,10 @@
 /*
  * Shared motion layer.
  *
- * Every transition is 200ms or shorter and one-shot. The whole block is
- * skipped under prefers-reduced-motion, which leaves the static page intact.
+ * Every transition and animation is 200ms or shorter and one-shot. The whole
+ * block is skipped under prefers-reduced-motion, which leaves the static page
+ * intact. Elements are only hidden by JavaScript-added classes, never by the
+ * base stylesheet, so a failed script leaves the page readable.
  */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -46,13 +48,77 @@
 		transition:
 			color 120ms ease,
 			background-color 120ms ease,
-			border-color 120ms ease;
+			border-color 120ms ease,
+			padding-left 120ms ease;
+	}
+
+	/* Nav underline slides in from the left. */
+	.site-nav a {
+		position: relative;
+	}
+
+	.site-nav a::after {
+		content: "";
+		position: absolute;
+		inset: auto 0 -2px 0;
+		height: 1px;
+		background: currentColor;
+		transform: scaleX(0);
+		transform-origin: left;
+		transition: transform 150ms ease;
+	}
+
+	.site-nav a:hover::after,
+	.site-nav a[aria-current="page"]::after {
+		transform: scaleX(1);
+	}
+
+	[data-theme-toggle] {
+		transition:
+			transform 150ms ease,
+			background-color 120ms ease,
+			color 120ms ease;
+	}
+
+	[data-theme-toggle]:active {
+		transform: rotate(20deg);
+	}
+
+	:focus-visible {
+		transition:
+			outline-offset 150ms ease,
+			outline-color 150ms ease;
 	}
 
 	.code-copy {
 		transition:
 			opacity 120ms ease,
 			transform 120ms ease;
+	}
+
+	/* New result text eases back in instead of snapping. */
+	.result {
+		transition:
+			opacity 140ms ease,
+			transform 140ms ease;
+	}
+
+	.result.is-updating {
+		opacity: 0.35;
+		transform: translateY(2px);
+	}
+
+	/* Hero content enters once on load, 160ms + at most 40ms of delay. */
+	.motion .hero > * {
+		animation: wn-enter 160ms ease both;
+	}
+
+	.motion .hero > *:nth-child(2) {
+		animation-delay: 20ms;
+	}
+
+	.motion .hero > *:nth-child(3) {
+		animation-delay: 40ms;
 	}
 
 	.reveal {
@@ -68,6 +134,11 @@
 		transform: none;
 	}
 
+	/* Staggered children: 120ms each, at most 80ms of delay = 200ms total. */
+	.reveal {
+		transition-delay: calc(var(--stagger-index, 0) * 16ms);
+	}
+
 	.data-bar::after {
 		width: 0;
 		transition: width 180ms ease;
@@ -77,8 +148,13 @@
 		width: var(--bar-width);
 	}
 
-	.bar-fill {
-		transition: width 180ms ease;
+	[data-count] {
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Copy confirmation pops, then settles. */
+	.copied {
+		animation: wn-pop 120ms ease;
 	}
 
 	/* Colour fades on a theme or style switch; layouts move structure only. */
@@ -86,6 +162,29 @@
 		transition:
 			background-color 120ms ease,
 			color 120ms ease;
+	}
+
+	@keyframes wn-enter {
+		from {
+			opacity: 0;
+			transform: translateY(6px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+
+	@keyframes wn-pop {
+		0% {
+			transform: scale(1);
+		}
+		50% {
+			transform: scale(1.06);
+		}
+		100% {
+			transform: scale(1);
+		}
 	}
 }
 
@@ -97,9 +196,5 @@
 
 	.data-bar::after {
 		width: var(--bar-width);
-	}
-
-	.bar-fill {
-		transition: none;
 	}
 }
