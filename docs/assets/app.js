@@ -289,15 +289,11 @@ function updateJump() {
 		document.documentElement.scrollHeight <= window.innerHeight + 4;
 }
 
-function scrollBehavior() {
-	return window.matchMedia("(prefers-reduced-motion: reduce)").matches
-		? "auto"
-		: "smooth";
-}
-
+// Instant, not smooth: the stylesheet sets `scroll-behavior: smooth`, which
+// makes a jump across a multi-million-character result take seconds.
 function jumpToBottom() {
 	const bottom = els.result.getBoundingClientRect().bottom + window.scrollY;
-	window.scrollTo({ top: bottom, behavior: scrollBehavior() });
+	window.scrollTo({ top: bottom, behavior: "instant" });
 }
 
 function onNumberInput() {
@@ -383,7 +379,7 @@ function wire() {
 	els.clear.addEventListener("click", clear);
 	els.copy.addEventListener("click", copyResult);
 	els.jumpTop.addEventListener("click", () =>
-		window.scrollTo({ top: 0, behavior: scrollBehavior() }),
+		window.scrollTo({ top: 0, behavior: "instant" }),
 	);
 	els.jumpBottom.addEventListener("click", jumpToBottom);
 	window.addEventListener("scroll", updateJump, { passive: true });
