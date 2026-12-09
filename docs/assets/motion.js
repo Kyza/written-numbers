@@ -100,6 +100,7 @@ function animateCount(element, match) {
 }
 
 function initCounters() {
+	if (!canAnimate) return;
 	const counters = [];
 	for (const element of document.querySelectorAll("[data-count]")) {
 		if (!belowFold(element)) continue;
