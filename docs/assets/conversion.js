@@ -10,8 +10,6 @@ import { evaluateExpression } from "./math.js";
 export const PLAIN_NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
 
 const INITIAL_BUFFER = 256;
-// A runaway input must not grow the JS buffer without bound.
-const MAX_BUFFER = 1 << 26;
 
 const ERROR_NAMES = {
 	"-1": "BufferTooSmall",
@@ -27,7 +25,7 @@ export function digitCount(text) {
 
 // The input is a math expression. A plain decimal keeps the direct path;
 // anything else is evaluated first.
-export function evaluateInput(source) {
+export function evaluateInput(source, options) {
 	const text = source.trim();
 	if (text === "" || PLAIN_NUMBER.test(text)) {
 		return {
@@ -37,7 +35,7 @@ export function evaluateInput(source) {
 			plain: true,
 		};
 	}
-	return evaluateExpression(source);
+	return evaluateExpression(source, options);
 }
 
 function errorName(code) {
@@ -67,7 +65,7 @@ export function convertWithWasm(number, header) {
 	let written;
 	for (;;) {
 		written = to_words_into(number, header, out);
-		if (written !== -1 || out.length > MAX_BUFFER) break;
+		if (written !== -1) break;
 		out = new Uint8Array(out.length * 2);
 	}
 

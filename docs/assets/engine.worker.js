@@ -18,7 +18,7 @@ const ready = init();
 const cache = new LruCache();
 
 self.addEventListener("message", async (event) => {
-	const { id, input, header } = event.data;
+	const { id, input, header, slowDigits } = event.data;
 	const started = performance.now();
 	const key = cacheKey(input, header);
 
@@ -46,7 +46,7 @@ self.addEventListener("message", async (event) => {
 						digits: digitCount(input),
 						plain: true,
 					}
-				: evaluateExpression(input);
+				: evaluateExpression(input, { slowDigits });
 
 		if (!evaluated.ok) {
 			self.postMessage({
@@ -54,6 +54,8 @@ self.addEventListener("message", async (event) => {
 				ok: false,
 				error: evaluated.error,
 				position: evaluated.position,
+				slow: evaluated.slow,
+				digits: evaluated.digits,
 			});
 			return;
 		}

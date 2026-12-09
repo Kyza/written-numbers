@@ -5,9 +5,9 @@
 // multiplication and conversion use V8's subquadratic algorithms instead of a
 // handwritten O(n^2) decimal library.
 
-const MAX_EXPRESSION_LENGTH = 100_000;
-const MAX_RESULT_DIGITS = 5_000_000;
-const MAX_EXPONENT = 1_000_000;
+// Results above this many digits are gated, not refused: the caller is asked
+// once and can retry with a higher `slowDigits`. There is no hard size cap.
+export const SLOW_DIGITS = 2_000_000;
 const DIVISION_PRECISION = 50;
 const MAX_DIVISION_PRECISION = 1_000;
 // Guards the recursive descent against a stack overflow on deeply nested input.
@@ -19,6 +19,16 @@ const ONE = Object.freeze({ coeff: 1n, scale: 0 });
 class MathError extends Error {
 	constructor(message, position) {
 		super(message);
+		this.position = position;
+	}
+}
+
+// A result big enough to be slow. The caller may retry the same expression
+// with a higher `slowDigits` after confirming.
+class SlowResult extends Error {
+	constructor(digits, position) {
+		super("Result is large");
+		this.digits = digits;
 		this.position = position;
 	}
 }
@@ -60,14 +70,10 @@ function plainLength(decimal) {
 	return sign + 2 + scale;
 }
 
-// Rejects a result that would exceed the caps before it reaches the DOM.
-function checkResult(decimal, position) {
-	if (
-		digitsOf(decimal.coeff) > MAX_RESULT_DIGITS ||
-		plainLength(decimal) > MAX_RESULT_DIGITS
-	) {
-		throw new MathError("Result is too long", position);
-	}
+// Gates a result that would be slow to build before it reaches the DOM.
+function checkResult(decimal, position, slowDigits) {
+	const digits = Math.max(digitsOf(decimal.coeff), plainLength(decimal));
+	if (digits > slowDigits) throw new SlowResult(digits, position);
 	return decimal;
 }
 
@@ -93,35 +99,41 @@ function negate(decimal) {
 	return { coeff: -decimal.coeff, scale: decimal.scale };
 }
 
-function add(left, right, position) {
+function add(left, right, position, slowDigits) {
 	if (left.coeff === 0n) return right;
 	if (right.coeff === 0n) return left;
 	const scale = Math.max(left.scale, right.scale);
 	const shiftLeft = scale - left.scale;
 	const shiftRight = scale - right.scale;
 	if (
-		shiftLeft + digitsOf(left.coeff) > MAX_RESULT_DIGITS + 1 ||
-		shiftRight + digitsOf(right.coeff) > MAX_RESULT_DIGITS + 1
+		shiftLeft + digitsOf(left.coeff) > slowDigits + 1 ||
+		shiftRight + digitsOf(right.coeff) > slowDigits + 1
 	) {
-		throw new MathError("Result is too long", position);
+		throw new SlowResult(
+			Math.max(
+				shiftLeft + digitsOf(left.coeff),
+				shiftRight + digitsOf(right.coeff),
+			),
+			position,
+		);
 	}
 	const coeff =
 		left.coeff * pow10(shiftLeft) + right.coeff * pow10(shiftRight);
-	return checkResult(normalize(coeff, scale), position);
+	return checkResult(normalize(coeff, scale), position, slowDigits);
 }
 
-function multiply(left, right, position) {
+function multiply(left, right, position, slowDigits) {
 	if (left.coeff === 0n || right.coeff === 0n) return ZERO;
-	if (digitsOf(left.coeff) + digitsOf(right.coeff) > MAX_RESULT_DIGITS + 1) {
-		throw new MathError("Result is too long", position);
-	}
+	const digits = digitsOf(left.coeff) + digitsOf(right.coeff);
+	if (digits > slowDigits + 1) throw new SlowResult(digits, position);
 	return checkResult(
 		normalize(left.coeff * right.coeff, left.scale + right.scale),
 		position,
+		slowDigits,
 	);
 }
 
-function divide(dividend, divisor, precision, position) {
+function divide(dividend, divisor, precision, position, slowDigits) {
 	if (divisor.coeff === 0n) throw new MathError("Division by zero", position);
 	const numeratorAbs = dividend.coeff < 0n ? -dividend.coeff : dividend.coeff;
 	const divisorAbs = divisor.coeff < 0n ? -divisor.coeff : divisor.coeff;
@@ -133,8 +145,8 @@ function divide(dividend, divisor, precision, position) {
 	// quotient = numerator * 10^shift / divisor, rounded half-up.
 	const shift = precision + divisor.scale - dividend.scale;
 	const magnitude = shift + numeratorDigits - divisorDigits;
-	if (magnitude > MAX_RESULT_DIGITS + 1) {
-		throw new MathError("Result is too long", position);
+	if (magnitude > slowDigits + 1) {
+		throw new SlowResult(magnitude, position);
 	}
 	// |quotient| < 10^(magnitude + 1) <= 0.1, so it rounds to zero.
 	if (magnitude < -1) return ZERO;
@@ -149,6 +161,7 @@ function divide(dividend, divisor, precision, position) {
 	return checkResult(
 		normalize(negative ? -quotient : quotient, precision),
 		position,
+		slowDigits,
 	);
 }
 
@@ -164,30 +177,33 @@ function powBigInt(base, exponent) {
 	return result;
 }
 
-// Returns the exponent as a Number, or null when it is too large to matter.
+// Returns the exponent as a Number, or null when it is beyond Number's exact
+// integer range (or not an integer).
 function exponentNumber(exponent) {
 	if (exponent.scale > 0) return null;
-	const magnitudeDigits =
-		digitsOf(exponent.coeff) - Math.min(0, exponent.scale);
-	if (magnitudeDigits > 7) return null;
-	const value = Number(exponent.coeff * pow10(-exponent.scale));
-	return Number.isSafeInteger(value) ? value : null;
+	const big = exponent.coeff * pow10(-exponent.scale);
+	if (big > 9007199254740991n || big < -9007199254740991n) return null;
+	return Number(big);
 }
 
 // Powers are exact. A negative exponent is exact when the base is a power of
 // ten; otherwise it is the reciprocal computed at DIVISION_PRECISION, like
 // division itself. 0^0 is 1 and 0 to a negative power is a division by zero.
-function power(base, exponentNode, precision, position) {
+function power(base, exponentNode, precision, position, slowDigits) {
 	const exponent = exponentNode.value;
 	if (exponent.scale > 0) {
 		throw new MathError("Exponent must be an integer", exponentNode.pos);
 	}
 	const value = exponentNumber(exponent);
-	if (value === null || Math.abs(value) > MAX_EXPONENT) {
-		throw new MathError(
-			`Exponent must be between -${MAX_EXPONENT} and ${MAX_EXPONENT}`,
-			exponentNode.pos,
-		);
+	const baseDigits = digitsOf(base.coeff);
+	if (value === null) {
+		// Beyond Number's exact range. Gate it; if the caller already
+		// confirmed, say plainly that it cannot be computed.
+		const estimate = Math.max(10_000_000, baseDigits) * baseDigits;
+		if (estimate > slowDigits) {
+			throw new SlowResult(estimate, exponentNode.pos);
+		}
+		throw new MathError("Exponent is too large to compute", exponentNode.pos);
 	}
 	if (value === 0) return ONE;
 	if (base.coeff === 0n) {
@@ -196,12 +212,17 @@ function power(base, exponentNode, precision, position) {
 	}
 
 	const magnitude = Math.abs(value);
-	const baseDigits = digitsOf(base.coeff);
 	if (
-		magnitude * baseDigits > MAX_RESULT_DIGITS ||
-		magnitude * Math.max(0, baseDigits - base.scale) > MAX_RESULT_DIGITS
+		magnitude * baseDigits > slowDigits ||
+		magnitude * Math.max(0, baseDigits - base.scale) > slowDigits
 	) {
-		throw new MathError("Result is too long", exponentNode.pos);
+		throw new SlowResult(
+			Math.max(
+				magnitude * baseDigits,
+				magnitude * Math.max(0, baseDigits - base.scale),
+			),
+			exponentNode.pos,
+		);
 	}
 
 	if (base.coeff === 1n || base.coeff === -1n) {
@@ -209,6 +230,7 @@ function power(base, exponentNode, precision, position) {
 		return checkResult(
 			{ coeff: sign, scale: base.scale * value },
 			exponentNode.pos,
+			slowDigits,
 		);
 	}
 
@@ -216,16 +238,17 @@ function power(base, exponentNode, precision, position) {
 		powBigInt(base.coeff, magnitude),
 		base.scale * magnitude,
 	);
-	if (value > 0) return checkResult(raised, exponentNode.pos);
-	return divide(ONE, raised, precision, position);
+	if (value > 0) return checkResult(raised, exponentNode.pos, slowDigits);
+	return divide(ONE, raised, precision, position, slowDigits);
 }
 
 class Parser {
-	constructor(source, precision) {
+	constructor(source, precision, slowDigits) {
 		this.source = source;
 		this.index = 0;
 		this.depth = 0;
 		this.precision = precision;
+		this.slowDigits = slowDigits;
 	}
 
 	skipWhitespace() {
@@ -281,8 +304,13 @@ class Parser {
 			const right = this.parseTerm();
 			const value =
 				char === "+"
-					? add(left.value, right.value, position)
-					: add(left.value, negate(right.value), position);
+					? add(left.value, right.value, position, this.slowDigits)
+					: add(
+							left.value,
+							negate(right.value),
+							position,
+							this.slowDigits,
+						);
 			left = { value, pos: left.pos };
 		}
 	}
@@ -298,12 +326,18 @@ class Parser {
 			const right = this.parseUnary();
 			const value =
 				char === "*"
-					? multiply(left.value, right.value, position)
+					? multiply(
+							left.value,
+							right.value,
+							position,
+							this.slowDigits,
+						)
 					: divide(
 							left.value,
 							right.value,
 							this.precision,
 							position,
+							this.slowDigits,
 						);
 			left = { value, pos: left.pos };
 		}
@@ -339,6 +373,7 @@ class Parser {
 					exponent,
 					this.precision,
 					position,
+					this.slowDigits,
 				),
 				pos: base.pos,
 			};
@@ -417,11 +452,11 @@ class Parser {
 				);
 			}
 			const magnitude = Number(exponentDigits);
-			if (
-				!Number.isSafeInteger(magnitude) ||
-				magnitude > MAX_RESULT_DIGITS
-			) {
+			if (!Number.isSafeInteger(magnitude)) {
 				throw new MathError("Exponent is too large", exponentPosition);
+			}
+			if (magnitude > this.slowDigits) {
+				throw new SlowResult(magnitude, exponentPosition);
 			}
 			exponent = sign * magnitude;
 		}
@@ -429,20 +464,23 @@ class Parser {
 		const digits = integer + fraction;
 		const coeff = BigInt(digits === "" ? "0" : digits);
 		const scale = fraction.length - exponent;
-		return checkResult(normalize(coeff, scale), start);
+		return checkResult(normalize(coeff, scale), start, this.slowDigits);
 	}
 }
 
 /**
  * Evaluates an exact decimal expression.
  *
- * Returns `{ ok: true, text, digits }` with the plain decimal result, or
- * `{ ok: false, error, position }` for a syntax or arithmetic error. The
- * optional `divisionPrecision` (0-1000, default 50) sets the fraction digits a
- * non-terminating division keeps.
+ * Returns `{ ok: true, text, digits }` with the plain decimal result,
+ * `{ ok: false, slow: true, digits, position }` when the result would be slow
+ * to build, or `{ ok: false, error, position }` for a syntax or arithmetic
+ * error. The optional `divisionPrecision` (0-1000, default 50) sets the
+ * fraction digits a non-terminating division keeps; `slowDigits` (default
+ * `SLOW_DIGITS`) sets the gate, and `Infinity` disables it after confirmation.
  */
 export function evaluateExpression(source, options = {}) {
 	const precision = options.divisionPrecision ?? DIVISION_PRECISION;
+	const slowDigits = options.slowDigits ?? SLOW_DIGITS;
 	if (
 		!Number.isInteger(precision) ||
 		precision < 0 ||
@@ -457,16 +495,9 @@ export function evaluateExpression(source, options = {}) {
 	if (typeof source !== "string") {
 		return { ok: false, error: "Expression must be a string", position: 0 };
 	}
-	if (source.length > MAX_EXPRESSION_LENGTH) {
-		return {
-			ok: false,
-			error: `Expression is longer than ${MAX_EXPRESSION_LENGTH} characters`,
-			position: MAX_EXPRESSION_LENGTH,
-		};
-	}
 
 	try {
-		const node = new Parser(source, precision).parse();
+		const node = new Parser(source, precision, slowDigits).parse();
 		const text = toPlainString(node.value);
 		const digits =
 			text.length -
@@ -474,6 +505,15 @@ export function evaluateExpression(source, options = {}) {
 			(text.includes(".") ? 1 : 0);
 		return { ok: true, text, digits };
 	} catch (error) {
+		if (error instanceof SlowResult) {
+			return {
+				ok: false,
+				slow: true,
+				digits: error.digits,
+				error: error.message,
+				position: error.position,
+			};
+		}
 		if (error instanceof MathError) {
 			return {
 				ok: false,

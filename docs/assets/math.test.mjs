@@ -70,17 +70,28 @@ test("huge results stay exact and bounded", () => {
 	assert.equal(value(power), power);
 });
 
-test("caps are enforced", () => {
-	const long = failure("1".repeat(100001));
-	assert.equal(long.position, 100000);
+function slow(source, options) {
+	const result = evaluateExpression(source, options);
+	assert.equal(result.slow, true, `${source} was not gated`);
+	return result;
+}
 
-	assert.equal(failure("2^1000001").position, 2);
-	failure("2^-1000001");
-	failure("1e5000000");
-	failure("999999^1000000");
-	failure(
-		"10^1000000*10^1000000*10^1000000*10^1000000*10^1000000",
-	);
+test("the slow gate is confirmable, not a cap", () => {
+	assert.ok(slow("2^100", { slowDigits: 10 }).digits >= 31);
+	assert.equal(value("2^100", { slowDigits: Infinity }).length, 31);
+
+	// A literal longer than the old 100k cap now evaluates.
+	assert.equal(value("1".repeat(100001)).length, 100001);
+
+	// With the default gate, million-digit results pause instead of erroring.
+	slow("2^10000000");
+	slow("1e5000000");
+	slow("2^100000000000");
+
+	// An exponent that cannot be a Number is an honest error after confirming.
+	failure("2^99999999999999999", { slowDigits: Infinity });
+	failure("1e500000000000000000000");
+
 	failure("1/3", { divisionPrecision: 1001 });
 	failure("1/3", { divisionPrecision: -1 });
 });

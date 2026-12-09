@@ -93,11 +93,16 @@ function ensureWorker() {
 	return worker;
 }
 
-function requestWorker(activeWorker, input, header) {
+function requestWorker(activeWorker, input, header, options) {
 	const id = nextRequestId++;
 	return new Promise((resolve, reject) => {
 		pending.set(id, { resolve, reject });
-		activeWorker.postMessage({ id, input, header });
+		activeWorker.postMessage({
+			id,
+			input,
+			header,
+			slowDigits: options.slowDigits,
+		});
 	});
 }
 
@@ -114,14 +119,16 @@ function remember(key, result) {
 	return result;
 }
 
-function convertOnMainThread(input, header) {
+function convertOnMainThread(input, header, options) {
 	const started = performance.now();
-	const evaluated = evaluateInput(input);
+	const evaluated = evaluateInput(input, options);
 	if (!evaluated.ok) {
 		return {
 			ok: false,
 			error: evaluated.error,
 			position: evaluated.position,
+			slow: evaluated.slow,
+			digits: evaluated.digits,
 			engine: "main",
 		};
 	}
@@ -159,7 +166,7 @@ function convertOnMainThread(input, header) {
  * with `error` and `position`, or `{ superseded: true }` when a newer request
  * replaced this one. A worker that cannot start falls back to the main thread.
  */
-export async function convert(input, header) {
+export async function convert(input, header, options = {}) {
 	const requestGeneration = ++generation;
 	cancelRunningWorker();
 
@@ -180,22 +187,22 @@ export async function convert(input, header) {
 	}
 
 	if (!shouldUseWorker(input)) {
-		return remember(key, convertOnMainThread(input, header));
+		return remember(key, convertOnMainThread(input, header, options));
 	}
 
 	const activeWorker = ensureWorker();
 	if (!activeWorker) {
-		return remember(key, convertOnMainThread(input, header));
+		return remember(key, convertOnMainThread(input, header, options));
 	}
 
 	let reply;
 	try {
-		reply = await requestWorker(activeWorker, input, header);
+		reply = await requestWorker(activeWorker, input, header, options);
 	} catch {
 		if (requestGeneration !== generation) {
 			return { superseded: true, engine: "worker" };
 		}
-		return remember(key, convertOnMainThread(input, header));
+		return remember(key, convertOnMainThread(input, header, options));
 	}
 
 	if (requestGeneration !== generation) {
@@ -206,6 +213,8 @@ export async function convert(input, header) {
 			ok: false,
 			error: reply.error,
 			position: reply.position,
+			slow: reply.slow,
+			digits: reply.digits,
 			name: reply.name,
 			engine: "worker",
 			cache: "miss",

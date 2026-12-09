@@ -9,9 +9,9 @@ import {
 	evaluateInput,
 	PLAIN_NUMBER,
 } from "./conversion.js";
+import { SLOW_DIGITS } from "./math.js";
 
 const STORAGE_KEY = "written-numbers:converter";
-const MAX_AUTO_DIGITS = 1000;
 
 const els = {
 	input: document.querySelector("#number-input"),
@@ -29,6 +29,9 @@ const els = {
 	random: document.querySelector("#random-number"),
 	clear: document.querySelector("#clear"),
 	copy: document.querySelector("#copy-result"),
+	jump: document.querySelector("#jump"),
+	jumpTop: document.querySelector("#jump-top"),
+	jumpBottom: document.querySelector("#jump-bottom"),
 };
 
 const state = {
@@ -36,8 +39,10 @@ const state = {
 	ordinal: false,
 	hundredAnd: false,
 	commas: false,
-	// The last input the user approved despite its length.
-	confirmedLongInput: null,
+	// Longest result the user approved this session; the gate only asks again
+	// for something bigger.
+	approvedDigits: 0,
+	pendingDigits: 0,
 	generation: 0,
 	words: "",
 };
@@ -110,6 +115,7 @@ function syncControls() {
 function setResult(text, stateName) {
 	els.result.textContent = text;
 	els.result.dataset.state = stateName;
+	updateJump();
 }
 
 function setMeta(text) {
@@ -144,22 +150,23 @@ function optionsHeader() {
 	]);
 }
 
-// Pauses a conversion whose result is long enough to be expensive.
-function pauseForLength(digits, expression) {
-	if (digits > MAX_AUTO_DIGITS && state.confirmedLongInput !== expression) {
-		showLengthWarning(digits);
-		els.result.dataset.engine = shouldUseWorker(expression)
-			? "worker"
-			: "main";
-		setResult(
-			"This number is long enough that converting it automatically is paused.",
-			"empty",
-		);
-		setMeta(`${digits.toLocaleString()} digits`);
-		state.words = "";
-		return true;
-	}
-	return false;
+// Pauses a result long enough to be slow. One approval covers everything up
+// to that size for the rest of the session.
+function gateDigits() {
+	return Math.max(SLOW_DIGITS, state.approvedDigits);
+}
+
+function pauseForLength(digits) {
+	if (digits <= gateDigits()) return false;
+	state.pendingDigits = digits;
+	showLengthWarning(digits);
+	setResult(
+		"This result is large enough that converting it is paused.",
+		"empty",
+	);
+	setMeta(`${digits.toLocaleString()} digits`);
+	state.words = "";
+	return true;
 }
 
 async function runConversion(generation, input, digits, showDecimal) {
@@ -169,12 +176,18 @@ async function runConversion(generation, input, digits, showDecimal) {
 	await new Promise((resolve) => setTimeout(resolve, 0));
 	if (generation !== state.generation) return;
 
-	const result = await convertNumber(input, optionsHeader());
+	const result = await convertNumber(input, optionsHeader(), {
+		slowDigits: gateDigits(),
+	});
 	if (generation !== state.generation) return;
 
 	els.result.dataset.cache = result.cache === "hit" ? "hit" : "miss";
 
 	if (!result.ok) {
+		if (result.slow) {
+			pauseForLength(result.digits ?? 0);
+			return;
+		}
 		state.words = "";
 		els.result.dataset.engine = result.engine;
 		setResult(
@@ -207,7 +220,7 @@ async function convert() {
 	if (PLAIN_NUMBER.test(expression.trim())) {
 		const digits = digitCount(expression);
 		showEvaluated(null);
-		if (pauseForLength(digits, expression)) return;
+		if (pauseForLength(digits)) return;
 		hideLengthWarning();
 		setResult("Converting…", "loading");
 		setMeta(digits ? `${digits.toLocaleString()} digits` : "");
@@ -227,8 +240,14 @@ async function convert() {
 		return;
 	}
 
-	const evaluated = evaluateInput(expression);
+	const evaluated = evaluateInput(expression, {
+		slowDigits: gateDigits(),
+	});
 	if (!evaluated.ok) {
+		if (evaluated.slow) {
+			pauseForLength(evaluated.digits ?? 0);
+			return;
+		}
 		hideLengthWarning();
 		showEvaluated(null);
 		state.words = "";
@@ -239,7 +258,7 @@ async function convert() {
 	}
 
 	showEvaluated(evaluated.plain ? null : evaluated.text);
-	if (pauseForLength(evaluated.digits, expression)) return;
+	if (pauseForLength(evaluated.digits)) return;
 	hideLengthWarning();
 	setResult("Converting…", "loading");
 	setMeta(
@@ -257,16 +276,32 @@ async function convert() {
 
 function showLengthWarning(digits) {
 	els.warning.hidden = false;
-	els.warningText.textContent = `This input has ${digits.toLocaleString()} digits. Converting it can take a while and freeze the tab.`;
+	els.warningText.textContent = `This result has about ${digits.toLocaleString()} digits. Building it can take a few seconds on a slower computer.`;
 }
 
 function hideLengthWarning() {
 	els.warning.hidden = true;
 }
 
+// The jump control only shows when the output makes the page scrollable.
+function updateJump() {
+	els.jump.hidden =
+		document.documentElement.scrollHeight <= window.innerHeight + 4;
+}
+
+function scrollBehavior() {
+	return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		? "auto"
+		: "smooth";
+}
+
+function jumpToBottom() {
+	const bottom = els.result.getBoundingClientRect().bottom + window.scrollY;
+	window.scrollTo({ top: bottom, behavior: scrollBehavior() });
+}
+
 function onNumberInput() {
 	state.number = els.input.value;
-	state.confirmedLongInput = null;
 	persist();
 	syncUrl();
 	convert();
@@ -299,7 +334,6 @@ function randomize() {
 		Number(els.minDigits.value),
 		Number(els.maxDigits.value),
 	);
-	state.confirmedLongInput = null;
 	els.input.value = state.number;
 	persist();
 	syncUrl();
@@ -333,7 +367,6 @@ async function copyResult() {
 
 function clear() {
 	state.number = "";
-	state.confirmedLongInput = null;
 	els.input.value = "";
 	els.input.focus();
 	persist();
@@ -349,8 +382,18 @@ function wire() {
 	els.random.addEventListener("click", randomize);
 	els.clear.addEventListener("click", clear);
 	els.copy.addEventListener("click", copyResult);
+	els.jumpTop.addEventListener("click", () =>
+		window.scrollTo({ top: 0, behavior: scrollBehavior() }),
+	);
+	els.jumpBottom.addEventListener("click", jumpToBottom);
+	window.addEventListener("scroll", updateJump, { passive: true });
+	window.addEventListener("resize", updateJump);
 	els.convertAnyway.addEventListener("click", () => {
-		state.confirmedLongInput = state.number;
+		state.approvedDigits = Math.max(
+			state.approvedDigits,
+			state.pendingDigits,
+		);
+		hideLengthWarning();
 		convert();
 	});
 	for (const digits of [els.minDigits, els.maxDigits]) {
