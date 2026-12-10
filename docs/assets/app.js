@@ -36,7 +36,7 @@ const els = {
 };
 
 const state = {
-	number: "1234",
+	number: "(2^70 - 1) * 3",
 	ordinal: false,
 	hundredAnd: false,
 	commas: false,
