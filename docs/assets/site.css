@@ -1577,3 +1577,9 @@ td code {
 .result-chunk {
 	margin: 0;
 }
+
+.result-more {
+	margin-top: var(--space-2);
+	color: var(--muted);
+	font-style: italic;
+}

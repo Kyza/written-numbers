@@ -29,6 +29,7 @@ const els = {
 	random: document.querySelector("#random-number"),
 	clear: document.querySelector("#clear"),
 	copy: document.querySelector("#copy-result"),
+	download: document.querySelector("#download-result"),
 	jump: document.querySelector("#jump"),
 	jumpButton: document.querySelector("#jump-button"),
 };
@@ -115,16 +116,20 @@ function syncControls() {
 // lays the rest out as a single enormous line, which widens the page. Chunks
 // keep every block far below that.
 const RESULT_CHUNK = 20_000;
+// Past a few million pixels the browser stops painting reliably, so the page
+// renders a prefix and the full text stays copyable and downloadable.
+const MAX_RENDERED = 2_000_000;
 
 function setResult(text, stateName) {
 	els.result.dataset.state = stateName;
-	if (text.length <= RESULT_CHUNK) {
-		els.result.textContent = text;
+	const rendered = text.slice(0, MAX_RENDERED);
+	if (rendered.length <= RESULT_CHUNK) {
+		els.result.textContent = rendered;
 	} else {
 		els.result.textContent = "";
-		for (let start = 0; start < text.length; start += RESULT_CHUNK) {
-			let end = Math.min(text.length, start + RESULT_CHUNK);
-			if (end < text.length) {
+		for (let start = 0; start < rendered.length; start += RESULT_CHUNK) {
+			let end = Math.min(rendered.length, start + RESULT_CHUNK);
+			if (end < rendered.length) {
 				const space = text.indexOf(" ", end);
 				if (space !== -1 && space - end < RESULT_CHUNK) end = space + 1;
 			}
@@ -133,6 +138,12 @@ function setResult(text, stateName) {
 			chunk.textContent = text.slice(start, end);
 			els.result.append(chunk);
 		}
+	}
+	if (text.length > MAX_RENDERED) {
+		const note = document.createElement("p");
+		note.className = "result-chunk result-more";
+		note.textContent = `Showing the first ${MAX_RENDERED.toLocaleString()} of ${text.length.toLocaleString()} characters. Copy or download the full result.`;
+		els.result.append(note);
 	}
 	updateJump();
 }
@@ -391,6 +402,18 @@ async function copyResult() {
 	}, 1200);
 }
 
+function downloadResult() {
+	if (!state.words) return;
+	const url = URL.createObjectURL(
+		new Blob([state.words], { type: "text/plain" }),
+	);
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = "written-numbers.txt";
+	link.click();
+	URL.revokeObjectURL(url);
+}
+
 function clear() {
 	state.number = "";
 	els.input.value = "";
@@ -408,6 +431,7 @@ function wire() {
 	els.random.addEventListener("click", randomize);
 	els.clear.addEventListener("click", clear);
 	els.copy.addEventListener("click", copyResult);
+	els.download.addEventListener("click", downloadResult);
 	els.jumpButton.addEventListener("click", jump);
 	window.addEventListener("scroll", updateJump, { passive: true });
 	window.addEventListener("resize", updateJump);
