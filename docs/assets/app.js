@@ -177,7 +177,14 @@ function timingText(result, renderMs, totalMs) {
 			? ""
 			: ` · ${result.bytes.toLocaleString()} bytes`;
 	if (result.cache === "hit") {
-		return `${result.digits.toLocaleString()} digits · cached${bytes}`;
+		const parts = ["cached"];
+		if (result.mathMs !== undefined)
+			parts.push(`math ${formatDuration(result.mathMs)}`);
+		if (result.wasmMs !== undefined)
+			parts.push(`library ${formatDuration(result.wasmMs)}`);
+		if (result.ms !== undefined)
+			parts.push(`took ${formatDuration(result.ms)}`);
+		return `${result.digits.toLocaleString()} digits · ${parts.join(" · ")}`;
 	}
 	const parts = [];
 	if (result.mathMs !== undefined)

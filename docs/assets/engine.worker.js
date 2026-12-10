@@ -28,7 +28,6 @@ self.addEventListener("message", async (event) => {
 			id,
 			ok: true,
 			...cached,
-			ms: performance.now() - started,
 			cache: "hit",
 		});
 		return;
@@ -84,6 +83,9 @@ self.addEventListener("message", async (event) => {
 			words: converted.words,
 			decimal: evaluated.text,
 			digits: evaluated.digits,
+			mathMs,
+			wasmMs,
+			ms: performance.now() - started,
 		});
 		self.postMessage({
 			id,

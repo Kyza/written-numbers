@@ -1,10 +1,10 @@
-// A bounded LRU cache for conversion results.
+// An LRU cache for conversion results.
 //
-// The least recently used entry is evicted first when either the entry count
-// or the accounted character budget is exceeded.
+// Unbounded by default; callers can still pass an entry count or character
+// budget, and then the least recently used entry is evicted first.
 
-const DEFAULT_MAX_ENTRIES = 50;
-const DEFAULT_MAX_CHARS = 32 * 1024 * 1024;
+const DEFAULT_MAX_ENTRIES = Infinity;
+const DEFAULT_MAX_CHARS = Infinity;
 
 export class LruCache {
 	constructor({

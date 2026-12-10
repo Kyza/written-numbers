@@ -113,6 +113,9 @@ function remember(key, result) {
 			words: result.words,
 			decimal: result.decimal,
 			digits: result.digits,
+			mathMs: result.mathMs,
+			wasmMs: result.wasmMs,
+			ms: result.ms,
 		});
 	}
 	result.cache = "miss";
@@ -189,7 +192,9 @@ export async function convert(input, header, options = {}) {
 			// The value does not record which path produced it; the input
 			// alone decides where a fresh conversion would run.
 			engine: shouldUseWorker(input) ? "worker" : "main",
-			ms: 0,
+			mathMs: cached.mathMs,
+			wasmMs: cached.wasmMs,
+			ms: cached.ms,
 			cache: "hit",
 		};
 	}
@@ -245,6 +250,9 @@ export async function convert(input, header, options = {}) {
 		words: result.words,
 		decimal: result.decimal,
 		digits: result.digits,
+		mathMs: result.mathMs,
+		wasmMs: result.wasmMs,
+		ms: result.ms,
 	});
 	return result;
 }
