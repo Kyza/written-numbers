@@ -520,28 +520,6 @@ textarea:hover {
 	flex: 1;
 }
 
-.page-toolbar {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	gap: var(--space-2);
-	margin-bottom: var(--space-3);
-}
-
-.layout-control {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-2);
-	color: var(--muted);
-	font-size: 0.85rem;
-}
-
-.layout-control .select {
-	width: auto;
-	min-width: 9rem;
-	padding-block: var(--space-1);
-}
-
 /* ---- Cards ---- */
 .card {
 	background: var(--surface);

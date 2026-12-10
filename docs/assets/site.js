@@ -6,7 +6,6 @@
 const THEME_KEY = "written-numbers:theme";
 const THEMES = ["auto", "dark", "light"];
 const STYLE_KEY = "written-numbers:style";
-const LAYOUT_KEY = "written-numbers:layout";
 const STYLES = [
 	"mocha",
 	"latte",
@@ -193,55 +192,15 @@ function initTocHighlight() {
 	for (const target of targets) observer.observe(target);
 }
 
-// Applies the layout named by ?layout= or localStorage. The page's layout
-// picker lists what it accepts; the first option is the fallback.
+// Applies the layout named by ?layout=. A page lists what it accepts in
+// data-layouts; the first entry is the default.
 function initLayout() {
-	const select = document.querySelector("[data-layout-select]");
-	if (!select) return;
-
-	const layouts = [...select.options].map((option) => option.value);
-	const fallback = layouts[0];
+	const accepted = (document.documentElement.dataset.layouts ?? "")
+		.split(",")
+		.filter(Boolean);
+	if (!accepted.length) return;
 	const fromQuery = new URLSearchParams(location.search).get("layout");
-	let stored = null;
-	try {
-		stored = localStorage.getItem(LAYOUT_KEY);
-	} catch {
-		// Storage can be disabled; the query string still works.
-	}
-
-	let layout = fallback;
-	if (fromQuery !== null) {
-		layout = layouts.includes(fromQuery) ? fromQuery : fallback;
-	} else if (stored !== null && layouts.includes(stored)) {
-		layout = stored;
-	}
-
-	applyLayout(layout);
-	select.value = layout;
-	if (fromQuery !== null && layouts.includes(fromQuery)) {
-		try {
-			localStorage.setItem(LAYOUT_KEY, fromQuery);
-		} catch {
-			// Storage can be disabled; the layout still applies for this page.
-		}
-	}
-
-	select.addEventListener("change", () => {
-		const chosen = layouts.includes(select.value) ? select.value : fallback;
-		applyLayout(chosen);
-		try {
-			localStorage.setItem(LAYOUT_KEY, chosen);
-		} catch {
-			// Storage can be disabled; the layout still applies for this page.
-		}
-		const params = new URLSearchParams(location.search);
-		params.set("layout", chosen);
-		try {
-			history.replaceState(null, "", `${location.pathname}?${params}`);
-		} catch {
-			// replaceState is unavailable on some origins (for example file://).
-		}
-	});
+	applyLayout(accepted.includes(fromQuery) ? fromQuery : accepted[0]);
 }
 
 function applyLayout(layout) {
