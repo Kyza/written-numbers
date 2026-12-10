@@ -140,9 +140,16 @@ function setResult(text, stateName) {
 		}
 	}
 	if (text.length > MAX_RENDERED) {
-		const note = document.createElement("p");
-		note.className = "result-chunk result-more";
-		note.textContent = `Showing the first ${MAX_RENDERED.toLocaleString()} of ${text.length.toLocaleString()} characters. Copy or download the full result.`;
+		const note = document.createElement("div");
+		note.className = "result-more";
+		const label = document.createElement("span");
+		label.textContent = `Showing the first ${MAX_RENDERED.toLocaleString()} of ${text.length.toLocaleString()} characters.`;
+		const full = document.createElement("button");
+		full.type = "button";
+		full.className = "result-more-action";
+		full.textContent = "Download full";
+		full.addEventListener("click", downloadResult);
+		note.append(label, full);
 		els.result.append(note);
 	}
 	updateJump();

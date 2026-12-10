@@ -1579,7 +1579,43 @@ td code {
 }
 
 .result-more {
-	margin-top: var(--space-2);
-	color: var(--muted);
-	font-style: italic;
+	position: fixed;
+	left: 50%;
+	bottom: var(--space-4);
+	z-index: 15;
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	max-width: min(92vw, 40rem);
+	margin: 0;
+	padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+	border: var(--border-width) solid var(--border);
+	border-left: 3px solid var(--accent);
+	border-radius: var(--radius-pill);
+	background: var(--surface);
+	box-shadow: var(--shadow);
+	color: var(--text);
+	font-size: 0.85rem;
+	line-height: 1.4;
+	transform: translateX(-50%);
+}
+
+.result-more-action {
+	flex: none;
+	padding: var(--space-1) var(--space-3);
+	border: 0;
+	border-radius: var(--radius-pill);
+	background: var(--accent);
+	color: var(--on-accent);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+/* Keep the notice clear of the jump button on narrow screens. */
+@media (max-width: 40rem) {
+	.result-more {
+		bottom: calc(var(--space-4) + 3.5rem);
+	}
 }
