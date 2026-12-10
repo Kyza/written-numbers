@@ -30,8 +30,7 @@ const els = {
 	clear: document.querySelector("#clear"),
 	copy: document.querySelector("#copy-result"),
 	jump: document.querySelector("#jump"),
-	jumpTop: document.querySelector("#jump-top"),
-	jumpBottom: document.querySelector("#jump-bottom"),
+	jumpButton: document.querySelector("#jump-button"),
 };
 
 const state = {
@@ -112,9 +111,29 @@ function syncControls() {
 	els.commas.checked = state.commas;
 }
 
+// Chromium stops adding line boxes to one block after about 65k lines and
+// lays the rest out as a single enormous line, which widens the page. Chunks
+// keep every block far below that.
+const RESULT_CHUNK = 20_000;
+
 function setResult(text, stateName) {
-	els.result.textContent = text;
 	els.result.dataset.state = stateName;
+	if (text.length <= RESULT_CHUNK) {
+		els.result.textContent = text;
+	} else {
+		els.result.textContent = "";
+		for (let start = 0; start < text.length; start += RESULT_CHUNK) {
+			let end = Math.min(text.length, start + RESULT_CHUNK);
+			if (end < text.length) {
+				const space = text.indexOf(" ", end);
+				if (space !== -1 && space - end < RESULT_CHUNK) end = space + 1;
+			}
+			const chunk = document.createElement("p");
+			chunk.className = "result-chunk";
+			chunk.textContent = text.slice(start, end);
+			els.result.append(chunk);
+		}
+	}
 	updateJump();
 }
 
@@ -283,15 +302,26 @@ function hideLengthWarning() {
 	els.warning.hidden = true;
 }
 
-// The jump control only shows when the output makes the page scrollable.
+// The jump control flips direction: it offers the end you are not near.
 function updateJump() {
-	els.jump.hidden =
-		document.documentElement.scrollHeight <= window.innerHeight + 4;
+	const max = document.documentElement.scrollHeight - window.innerHeight;
+	els.jump.hidden = max <= 4;
+	const toTop = window.scrollY > max / 2;
+	els.jumpButton.dataset.direction = toTop ? "top" : "bottom";
+	els.jumpButton.textContent = toTop ? "Top" : "Bottom";
+	els.jumpButton.setAttribute(
+		"aria-label",
+		toTop ? "Jump to top" : "Jump to bottom",
+	);
 }
 
 // Instant, not smooth: the stylesheet sets `scroll-behavior: smooth`, which
 // makes a jump across a multi-million-character result take seconds.
-function jumpToBottom() {
+function jump() {
+	if (els.jumpButton.dataset.direction === "top") {
+		window.scrollTo({ top: 0, behavior: "instant" });
+		return;
+	}
 	const bottom = els.result.getBoundingClientRect().bottom + window.scrollY;
 	window.scrollTo({ top: bottom, behavior: "instant" });
 }
@@ -378,10 +408,7 @@ function wire() {
 	els.random.addEventListener("click", randomize);
 	els.clear.addEventListener("click", clear);
 	els.copy.addEventListener("click", copyResult);
-	els.jumpTop.addEventListener("click", () =>
-		window.scrollTo({ top: 0, behavior: "instant" }),
-	);
-	els.jumpBottom.addEventListener("click", jumpToBottom);
+	els.jumpButton.addEventListener("click", jump);
 	window.addEventListener("scroll", updateJump, { passive: true });
 	window.addEventListener("resize", updateJump);
 	els.convertAnyway.addEventListener("click", () => {

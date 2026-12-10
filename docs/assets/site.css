@@ -1572,3 +1572,8 @@ td code {
 .jump .btn {
 	box-shadow: var(--shadow);
 }
+
+/* The result is split into paragraphs past ~65k rendered lines. */
+.result-chunk {
+	margin: 0;
+}
