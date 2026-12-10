@@ -18,6 +18,8 @@ const els = {
 	result: document.querySelector("#result"),
 	evaluated: document.querySelector("#evaluated"),
 	meta: document.querySelector("#result-meta"),
+	note: document.querySelector("#result-note"),
+	bar: document.querySelector("#result-bar"),
 	warning: document.querySelector("#length-warning"),
 	warningText: document.querySelector("#length-warning-text"),
 	convertAnyway: document.querySelector("#convert-anyway"),
@@ -30,7 +32,6 @@ const els = {
 	clear: document.querySelector("#clear"),
 	copy: document.querySelector("#copy-result"),
 	download: document.querySelector("#download-result"),
-	jump: document.querySelector("#jump"),
 	jumpButton: document.querySelector("#jump-button"),
 };
 
@@ -140,28 +141,59 @@ function setResult(text, stateName) {
 		}
 	}
 	if (text.length > MAX_RENDERED) {
-		const note = document.createElement("div");
-		note.className = "result-more";
-		const label = document.createElement("span");
-		label.textContent = `Showing the first ${MAX_RENDERED.toLocaleString()} of ${text.length.toLocaleString()} characters.`;
-		const full = document.createElement("button");
-		full.type = "button";
-		full.className = "result-more-action";
-		full.textContent = "Download full";
-		full.addEventListener("click", downloadResult);
-		note.append(label, full);
-		els.result.append(note);
+		els.note.hidden = false;
+		els.note.textContent = `Showing the first ${MAX_RENDERED.toLocaleString()} of ${text.length.toLocaleString()} characters.`;
+		els.download.hidden = false;
+	} else {
+		els.note.hidden = true;
+		els.note.textContent = "";
+		els.download.hidden = true;
 	}
 	updateJump();
 }
 
 function setMeta(text) {
 	els.meta.textContent = text;
+	updateBar();
+}
+
+// The bar carries the timing and the actions; it is only meaningful once a
+// result exists.
+function updateBar() {
+	const hasResult = els.result.dataset.state === "ok";
+	els.bar.hidden = !hasResult || (els.meta.textContent === "" && els.note.hidden);
 }
 
 function formatDuration(ms) {
 	if (ms < 0.001) return "<1 µs";
+	if (ms >= 1000) return `${(ms / 1000).toFixed(2)} s`;
 	return ms < 1 ? `${(ms * 1000).toFixed(0)} µs` : `${ms.toFixed(2)} ms`;
+}
+
+// Every stage that delays the result, so the numbers add up to the total.
+function timingText(result, renderMs, totalMs) {
+	const bytes =
+		result.bytes === undefined
+			? ""
+			: ` · ${result.bytes.toLocaleString()} bytes`;
+	if (result.cache === "hit") {
+		return `${result.digits.toLocaleString()} digits · cached${bytes}`;
+	}
+	const parts = [];
+	if (result.mathMs !== undefined)
+		parts.push(`math ${formatDuration(result.mathMs)}`);
+	if (result.wasmMs !== undefined)
+		parts.push(`library ${formatDuration(result.wasmMs)}`);
+	parts.push(`render ${formatDuration(renderMs)}`);
+	const other =
+		totalMs -
+		(result.mathMs ?? 0) -
+		(result.wasmMs ?? 0) -
+		renderMs;
+	if (other > 1 && result.engine === "worker")
+		parts.push(`transfer ${formatDuration(other)}`);
+	parts.push(`total ${formatDuration(totalMs)}`);
+	return `${result.digits.toLocaleString()} digits · ${parts.join(" · ")}${bytes}`;
 }
 
 function previewDecimal(text) {
@@ -206,7 +238,7 @@ function pauseForLength(digits) {
 	return true;
 }
 
-async function runConversion(generation, input, digits, showDecimal) {
+async function runConversion(generation, input, digits, showDecimal, started) {
 	// Yield a task so the loading state paints before the wasm call or the
 	// worker handoff. A timer runs in hidden tabs, where requestAnimationFrame
 	// never fires.
@@ -240,18 +272,15 @@ async function runConversion(generation, input, digits, showDecimal) {
 	showEvaluated(showDecimal ? result.decimal : null);
 	state.words = result.words;
 	els.result.dataset.engine = result.engine;
+	const renderStarted = performance.now();
 	setResult(result.words, "ok");
-	const bytes =
-		result.bytes === undefined
-			? ""
-			: ` · ${result.bytes.toLocaleString()} bytes`;
-	setMeta(
-		`${result.digits.toLocaleString()} digits · ${formatDuration(result.ms)}${bytes}`,
-	);
+	const renderMs = performance.now() - renderStarted;
+	setMeta(timingText(result, renderMs, performance.now() - started));
 }
 
 async function convert() {
 	const generation = ++state.generation;
+	const started = performance.now();
 	const expression = state.number;
 
 	if (PLAIN_NUMBER.test(expression.trim())) {
@@ -261,7 +290,7 @@ async function convert() {
 		hideLengthWarning();
 		setResult("Converting…", "loading");
 		setMeta(digits ? `${digits.toLocaleString()} digits` : "");
-		await runConversion(generation, expression, digits, false);
+		await runConversion(generation, expression, digits, false, started);
 		return;
 	}
 
@@ -273,7 +302,7 @@ async function convert() {
 		hideLengthWarning();
 		setResult("Converting…", "loading");
 		setMeta("");
-		await runConversion(generation, expression, 0, true);
+		await runConversion(generation, expression, 0, true, started);
 		return;
 	}
 
@@ -308,6 +337,7 @@ async function convert() {
 		evaluated.text,
 		evaluated.digits,
 		!evaluated.plain,
+		started,
 	);
 }
 
@@ -320,10 +350,13 @@ function hideLengthWarning() {
 	els.warning.hidden = true;
 }
 
-// The jump control flips direction: it offers the end you are not near.
+// The jump control only appears for an output taller than the viewport, and
+// flips direction: it offers the end you are not near.
 function updateJump() {
+	const long = els.result.getBoundingClientRect().height > window.innerHeight;
+	els.jumpButton.hidden = !long;
+	if (!long) return;
 	const max = document.documentElement.scrollHeight - window.innerHeight;
-	els.jump.hidden = max <= 4;
 	const toTop = window.scrollY > max / 2;
 	els.jumpButton.dataset.direction = toTop ? "top" : "bottom";
 	els.jumpButton.textContent = toTop ? "Top" : "Bottom";

@@ -107,7 +107,7 @@
 					<span class="spacer"></span>
 
 					<button id="random-number" class="btn" type="button">
-						Random number
+						Random Number
 					</button>
 					<label class="field" for="min-digits">
 						Min digits
@@ -137,12 +137,6 @@
 					<span class="spacer"></span>
 
 					<button id="clear" class="btn" type="button">Clear</button>
-					<button id="copy-result" class="btn" type="button">
-						Copy result
-					</button>
-					<button id="download-result" class="btn" type="button">
-						Download
-					</button>
 				</div>
 
 				<div
@@ -153,7 +147,7 @@
 				>
 					<p id="length-warning-text"></p>
 					<button id="convert-anyway" class="btn" type="button">
-						Convert anyway
+						Convert Anyway
 					</button>
 				</div>
 
@@ -168,7 +162,6 @@
 					>
 						Loading converter…
 					</div>
-					<p id="result-meta" class="result-meta" aria-live="off"></p>
 				</div>
 
 				<noscript>
@@ -180,8 +173,24 @@
 				</noscript>
 			</section>
 
-			<div id="jump" class="jump" hidden>
-				<button id="jump-button" class="btn btn-icon" type="button" aria-label="Jump to bottom" data-direction="bottom">
+			<div id="result-bar" class="result-bar" hidden>
+				<span id="result-note" class="result-bar-note" hidden></span>
+				<span id="result-meta" class="result-bar-meta" aria-live="off"></span>
+				<span class="spacer"></span>
+				<button id="copy-result" class="btn" type="button">
+					Copy Result
+				</button>
+				<button id="download-result" class="btn" type="button" hidden>
+					Download Full
+				</button>
+				<button
+					id="jump-button"
+					class="btn btn-icon"
+					type="button"
+					aria-label="Jump to bottom"
+					data-direction="bottom"
+					hidden
+				>
 					Bottom
 				</button>
 			</div>

@@ -1555,67 +1555,52 @@ td code {
 	}
 }
 
-/* Floating jump control for a long converter output. */
-.jump {
+/* Floating bar for a long converter output: timing, actions and jump. */
+.result-bar {
 	position: fixed;
-	right: var(--space-4);
+	left: 50%;
 	bottom: var(--space-4);
 	z-index: 20;
-	display: grid;
-	gap: var(--space-1);
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-2) var(--space-3);
+	max-width: min(92vw, 56rem);
+	padding: var(--space-2) var(--space-3);
+	border: var(--border-width) solid var(--border);
+	border-left: 3px solid var(--accent);
+	border-radius: var(--radius);
+	background: var(--surface);
+	box-shadow: var(--shadow);
+	color: var(--text);
+	font-size: 0.82rem;
+	line-height: 1.4;
+	transform: translateX(-50%);
 }
 
-.jump[hidden] {
+.result-bar[hidden] {
 	display: none;
 }
 
-.jump .btn {
-	box-shadow: var(--shadow);
+.result-bar .spacer {
+	flex: 1;
+}
+
+.result-bar .btn {
+	padding: var(--space-1) var(--space-3);
+	font-size: inherit;
+}
+
+.result-bar-note {
+	color: var(--accent);
+}
+
+.result-bar-meta {
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
 }
 
 /* The result is split into paragraphs past ~65k rendered lines. */
 .result-chunk {
 	margin: 0;
-}
-
-.result-more {
-	position: fixed;
-	left: 50%;
-	bottom: var(--space-4);
-	z-index: 15;
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-	max-width: min(92vw, 40rem);
-	margin: 0;
-	padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-	border: var(--border-width) solid var(--border);
-	border-left: 3px solid var(--accent);
-	border-radius: var(--radius-pill);
-	background: var(--surface);
-	box-shadow: var(--shadow);
-	color: var(--text);
-	font-size: 0.85rem;
-	line-height: 1.4;
-	transform: translateX(-50%);
-}
-
-.result-more-action {
-	flex: none;
-	padding: var(--space-1) var(--space-3);
-	border: 0;
-	border-radius: var(--radius-pill);
-	background: var(--accent);
-	color: var(--on-accent);
-	font: inherit;
-	font-weight: 600;
-	cursor: pointer;
-	white-space: nowrap;
-}
-
-/* Keep the notice clear of the jump button on narrow screens. */
-@media (max-width: 40rem) {
-	.result-more {
-		bottom: calc(var(--space-4) + 3.5rem);
-	}
 }

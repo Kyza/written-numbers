@@ -38,6 +38,7 @@ self.addEventListener("message", async (event) => {
 		await ready;
 
 		const text = input.trim();
+		const evalStarted = performance.now();
 		const evaluated =
 			text === "" || PLAIN_NUMBER.test(text)
 				? {
@@ -47,6 +48,7 @@ self.addEventListener("message", async (event) => {
 						plain: true,
 					}
 				: evaluateExpression(input, { slowDigits });
+		const mathMs = performance.now() - evalStarted;
 
 		if (!evaluated.ok) {
 			self.postMessage({
@@ -56,14 +58,17 @@ self.addEventListener("message", async (event) => {
 				position: evaluated.position,
 				slow: evaluated.slow,
 				digits: evaluated.digits,
+				mathMs,
 			});
 			return;
 		}
 
+		const convertStarted = performance.now();
 		const converted = convertWithWasm(
 			evaluated.text,
 			new Uint8Array(header),
 		);
+		const wasmMs = performance.now() - convertStarted;
 		if (!converted.ok) {
 			self.postMessage({
 				id,
@@ -87,6 +92,8 @@ self.addEventListener("message", async (event) => {
 			decimal: evaluated.text,
 			digits: evaluated.digits,
 			ms: performance.now() - started,
+			mathMs,
+			wasmMs,
 			cache: "miss",
 		});
 	} catch (error) {

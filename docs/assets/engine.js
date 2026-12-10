@@ -122,6 +122,7 @@ function remember(key, result) {
 function convertOnMainThread(input, header, options) {
 	const started = performance.now();
 	const evaluated = evaluateInput(input, options);
+	const mathMs = performance.now() - started;
 	if (!evaluated.ok) {
 		return {
 			ok: false,
@@ -130,10 +131,13 @@ function convertOnMainThread(input, header, options) {
 			slow: evaluated.slow,
 			digits: evaluated.digits,
 			engine: "main",
+			mathMs,
 		};
 	}
 
+	const convertStarted = performance.now();
 	const converted = convertWithWasm(evaluated.text, header);
+	const wasmMs = performance.now() - convertStarted;
 	const ms = performance.now() - started;
 	if (!converted.ok) {
 		return {
@@ -144,6 +148,8 @@ function convertOnMainThread(input, header, options) {
 			decimal: evaluated.text,
 			digits: evaluated.digits,
 			engine: "main",
+			mathMs,
+			wasmMs,
 			ms,
 		};
 	}
@@ -155,6 +161,8 @@ function convertOnMainThread(input, header, options) {
 		digits: evaluated.digits,
 		bytes: converted.bytes,
 		engine: "main",
+		mathMs,
+		wasmMs,
 		ms,
 	};
 }
@@ -217,6 +225,7 @@ export async function convert(input, header, options = {}) {
 			digits: reply.digits,
 			name: reply.name,
 			engine: "worker",
+			mathMs: reply.mathMs,
 			cache: "miss",
 		};
 	}
@@ -228,6 +237,8 @@ export async function convert(input, header, options = {}) {
 		digits: reply.digits,
 		engine: "worker",
 		ms: reply.ms,
+		mathMs: reply.mathMs,
+		wasmMs: reply.wasmMs,
 		cache: reply.cache === "hit" ? "hit" : "miss",
 	};
 	cache.set(key, {
